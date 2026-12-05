@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Barrio Caos 3 – Misión Español</title>
+<style>
+/* VOICE: arcade di quartiere, colori pieni, leggibile da proiettore
+   IDEA: San Basilio e Torraccia dall'alto, missioni come in un gioco di strada
+   PICTURE: la mappa stessa a schermo pieno
+   COLOUR and TYPE: asfalto scuro, giallo missione, verde dollaro; Impact per i titoli
+   LAYOUT: gioco a tutto schermo, HUD agli angoli, missioni in un pannello centrale */
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html,body{height:100%;overflow:hidden;background:#111;font-family:'Trebuchet MS',Arial,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+body.bes #panel{font-family:Verdana,Tahoma,sans-serif;letter-spacing:.02em}
+canvas{display:block;width:100vw;height:100vh}
+#hud{position:fixed;top:8px;right:14px;text-align:right;pointer-events:none;text-shadow:2px 2px 0 #000,-1px -1px 0 #000;z-index:5}
+#money{font-size:34px;font-weight:900;color:#7CFC7C;font-family:Impact,'Arial Black',sans-serif;letter-spacing:1px}
+#stars{font-size:30px;letter-spacing:3px}
+#money.teams{font-size:24px;line-height:1.15}
+.st{color:rgba(255,255,255,.22)}.st.on{color:#fff;text-shadow:0 0 8px #fff,2px 2px 0 #000}
+#stars.flash .st.on{animation:fl .4s infinite alternate}
+@keyframes fl{to{color:#ff4040}}
+#info{position:fixed;top:8px;left:10px;z-index:5;font-size:17px;font-weight:bold;text-shadow:2px 2px 0 #000;display:flex;gap:8px;align-items:center}
+#info button{background:rgba(0,0,0,.55);border:2px solid #f5c400;color:#fff;border-radius:8px;font-size:18px;min-width:40px;height:40px;cursor:pointer;padding:0 6px;font-weight:bold}
+#info button.on{background:#f5c400;color:#000}
+#toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.82);border:3px solid #f5c400;padding:10px 20px;border-radius:10px;font-size:20px;font-weight:bold;opacity:0;transition:opacity .3s;pointer-events:none;z-index:6;text-align:center;max-width:90vw}
+#toast.show{opacity:1}
+#hint{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:rgba(0,0,0,.82);border:3px solid #f5c400;border-radius:12px;padding:10px 18px;font-size:20px;font-weight:bold;display:none;z-index:7;pointer-events:none;white-space:nowrap}
+.touch #hint{bottom:200px;font-size:17px}
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;z-index:20;padding:12px}
+#ov.show{display:flex}
+#panel{background:linear-gradient(#24242f,#15151b);border:4px solid #f5c400;border-radius:14px;max-width:880px;width:100%;max-height:94vh;overflow:auto;padding:20px 24px;box-shadow:0 0 0 4px #000,0 20px 60px #000}
+.mtitle{font-family:Impact,'Arial Black',sans-serif;font-size:34px;color:#f5c400;text-shadow:3px 3px 0 #000;letter-spacing:1px;line-height:1.05}
+.mtitle small{display:block;font-family:'Trebuchet MS',Arial,sans-serif;font-size:15px;color:#ccc;text-shadow:none;letter-spacing:0;margin-top:3px}
+.logo{font-family:Impact,'Arial Black',sans-serif;font-size:clamp(44px,9vw,80px);line-height:.95;color:#fff;text-shadow:4px 4px 0 #e8452c,8px 8px 0 #000;text-align:center;letter-spacing:2px}
+.logo small{display:block;font-size:.4em;color:#f5c400;text-shadow:3px 3px 0 #000;letter-spacing:4px;margin-top:6px}
+.who{font-size:54px;float:left;margin:4px 14px 4px 0}
+.story{font-size:22px;line-height:1.35;margin:10px 0}
+.it{color:#aab;font-size:16px;font-style:italic;margin-bottom:12px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.dots span{display:inline-block;width:13px;height:13px;border-radius:50%;background:#444;margin-left:3px;border:2px solid #000}
+.dots span.ok{background:#3c3}.dots span.ko{background:#d33}.dots span.cur{background:#f5c400}
+.turn{font-weight:900;font-size:18px;padding:4px 10px;border-radius:6px;margin-top:6px;display:inline-block}
+.t0{background:#c62828}.t1{background:#1565c0}
+.tools{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.tool{font:inherit;font-size:17px;font-weight:bold;background:#33334a;color:#fff;border:2px solid #777;border-radius:8px;padding:6px 12px;cursor:pointer}
+.hbox{background:#2a2a14;border:2px dashed #f5c400;border-radius:10px;padding:10px 14px;font-size:18px;line-height:1.5;margin-top:10px;display:none}
+.hbox.show{display:block}
+.hbox table{border-collapse:collapse;margin-top:4px}.hbox td{padding:2px 10px 2px 0}
+.q{font-size:28px;line-height:1.35;margin:14px 0}
+body.bes .q{font-size:31px;line-height:1.5}
+.q i{color:#9cf;font-style:normal;font-size:.8em}
+.tag{display:inline-block;background:#f5c400;color:#000;border-radius:8px;padding:0 8px;font-weight:bold;font-size:.8em;margin-right:6px}
+.blank{display:inline-block;min-width:80px;border-bottom:3px solid #f5c400;color:#f5c400;text-align:center}
+.big{font-size:100px;text-align:center;line-height:1.1}
+.bigsus{max-width:180px;margin:0 auto}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.opts.cards{grid-template-columns:repeat(4,minmax(0,1fr))}
+.opts.long{grid-template-columns:1fr}
+.opt{font:inherit;font-size:24px;padding:14px;border-radius:10px;border:3px solid #555;background:#2d2d3a;color:#fff;cursor:pointer;text-align:left;min-height:56px}
+.opt:hover{border-color:#f5c400}
+.opt .n{display:inline-block;background:#f5c400;color:#000;border-radius:6px;padding:0 8px;margin-right:8px;font-weight:900;font-size:.8em}
+.opt.ok{background:#1f7a33;border-color:#6f6}
+.opt.ko{background:#8a1f1f;border-color:#f66}
+.opt.emo{font-size:58px;text-align:center;padding:6px}
+.opts.cards .opt{padding:6px;text-align:center}
+.opts.long .opt{font-size:20px}
+.sus{width:100%;height:auto;display:block;border-radius:6px}
+.fb{margin-top:14px;padding:12px 14px;border-radius:10px;font-size:20px;line-height:1.4}
+.fb.ok{background:#173d22;border:2px solid #3c3}.fb.ko{background:#3d1717;border:2px solid #d33}
+.btn{font:inherit;font-weight:900;font-size:22px;background:#f5c400;color:#000;border:3px solid #000;border-radius:10px;padding:12px 26px;cursor:pointer;margin-top:16px;box-shadow:4px 4px 0 #000}
+.btn:active{transform:translate(2px,2px);box-shadow:2px 2px 0 #000}
+.btn.alt{background:#e8452c;color:#fff}
+.row{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+ul.ins{list-style:none;font-size:18px;line-height:1.45;margin:14px 0}
+ul.ins li{margin:5px 0}
+ul.ins em{color:#aab;font-size:15px}
+.names{display:grid;gap:8px;margin:10px 0}.names label{font-size:18px;font-weight:bold}.names input{font:inherit;font-size:20px;padding:10px 12px;border-radius:10px;border:3px solid #f5c400;background:#fff;color:#111;width:100%}.names .tm{display:grid;grid-template-columns:1fr 1fr;gap:8px}.names .tm input{font-size:17px;border-color:#888}
+.txt{background:#f4ecd8;color:#222;border-radius:10px;padding:12px 14px;font-size:19px;line-height:1.45;margin:10px 0;border-left:6px solid #f5c400}
+body.bes .txt{font-size:22px;line-height:1.6}
+.typ{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.typ input{flex:1;min-width:180px;font:inherit;font-size:24px;padding:12px 14px;border-radius:10px;border:3px solid #f5c400;background:#fff;color:#111}.typ .btn{margin-top:0}
+.acc{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.acc .tool{min-width:44px}
+.okb{border-color:#3c3!important;background:#e8ffe8!important}.kob{border-color:#e33!important;background:#ffe8e8!important}
+.oline{min-height:60px;border:3px dashed #f5c400;border-radius:10px;padding:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#1c1c26}
+.oline.okb,.oline.kob{background:#1c1c26!important}.oline.okb{border-style:solid}.oline.kob{border-style:solid}
+.otiles{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.tile{font:inherit;font-size:22px;font-weight:bold;background:#fff;color:#111;border:3px solid #000;border-radius:10px;padding:8px 14px;box-shadow:3px 3px 0 #000;cursor:pointer}
+textarea#tw{width:100%;font:inherit;font-size:20px;padding:12px;border-radius:10px;border:3px solid #f5c400;background:#fff;color:#111;resize:vertical}
+.chk{list-style:none;margin:8px 0;font-size:17px;line-height:1.6}.chk li{color:#ccc}.chk li.y{color:#7f7}
+.fbar{display:inline-block;width:140px;height:16px;background:#444;border-radius:8px;vertical-align:middle;overflow:hidden}.fbar i{display:block;height:100%;background:#f5c400}
+.day{display:inline-block;width:28px;height:28px;line-height:28px;text-align:center;border-radius:6px;background:#444;margin:0 2px;font-size:15px;font-weight:bold}.day.on{background:#3c3;color:#000}
+@media (max-width:640px){.txt{font-size:16px}.tile{font-size:17px;padding:6px 10px}.typ input{font-size:20px}}
+.besbox{display:flex;gap:10px;align-items:center;justify-content:center;font-size:19px;background:#1d2a3a;border:2px solid #4a90d9;border-radius:10px;padding:10px;margin-top:6px;cursor:pointer}
+.besbox input{width:26px;height:26px;flex:none}.besbox span{text-align:left}.besbox small{color:#bcd;font-size:15px}
+.res{font-size:60px;text-align:center}
+.pfb{display:flex;gap:12px;align-items:center;margin-bottom:8px}.pfb .face{width:74px;flex:none;border-radius:50%;overflow:hidden;border:3px solid #f5c400;background:#3b4150}.pfb .face svg{display:block;width:100%}.bub{background:#fff;color:#111;border-radius:14px;padding:8px 14px;font-weight:900;font-size:22px;position:relative}.bub:before{content:'';position:absolute;left:-10px;top:50%;margin-top:-8px;border:8px solid transparent;border-right-color:#fff;border-left:0}
+.rtag{display:inline-block;background:#e8452c;color:#fff;border-radius:8px;padding:3px 10px;font-weight:bold;font-size:16px;margin-top:6px}
+.profe{display:flex;gap:16px;align-items:flex-start}.profe .pic{width:120px;flex:none}
+#pad{position:fixed;left:14px;bottom:14px;width:170px;height:170px;display:none;z-index:8}
+#pad button,#act{position:absolute;width:58px;height:58px;border-radius:12px;border:3px solid #f5c400;background:rgba(0,0,0,.5);color:#fff;font-size:26px}
+#pad [data-k=up]{left:56px;top:0}#pad [data-k=down]{left:56px;bottom:0}#pad [data-k=left]{left:0;top:56px}#pad [data-k=right]{right:0;top:56px}
+#act{position:fixed;right:18px;bottom:24px;width:78px;height:78px;border-radius:50%;display:none;z-index:8;font-size:34px}
+#act.near{background:#f5c400;color:#000;animation:pul .6s infinite alternate}
+@keyframes pul{to{transform:scale(1.18)}}
+.touch #pad,.touch #act{display:block}
+@media (max-width:640px){.hbox{font-size:14px;padding:8px}.hbox td{padding:2px 6px 2px 0}.q,body.bes .q{font-size:21px}.opt{font-size:18px}.opts.cards{grid-template-columns:1fr 1fr}.mtitle{font-size:25px}.story{font-size:18px}.big{font-size:74px}.opt.emo{font-size:44px}#money{font-size:24px}#money.teams{font-size:15px}#stars{font-size:21px}.profe{flex-direction:column;align-items:center}.profe .pic{width:96px}#info{font-size:14px}}
+@media (prefers-reduced-motion:reduce){#act.near,#stars.flash .st.on{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="info"><span id="mis">Misiones 0/9</span><button id="stb" title="Resoconto">📊</button><button id="besb" title="Modo ayuda BES/DSA">🆘</button><button id="mute" title="Audio">🔊</button></div>
+<div id="hud"><div id="money">$0</div><div id="stars"></div></div>
+<div id="toast"></div>
+<div id="hint"></div>
+<div id="pad"><button data-k="up">▲</button><button data-k="left">◀</button><button data-k="right">▶</button><button data-k="down">▼</button></div>
+<button id="act">🚗</button>
+<div id="ov" class="show"><div id="panel"></div></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const rnd=Math.random,pick=a=>a[Math.floor(rnd()*a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const uniq=a=>[...new Set(a)];
+
+/* ================= CONTENUTI ================= */
+const END={ar:['o','as','a','amos','áis','an'],er:['o','es','e','emos','éis','en'],ir:['o','es','e','imos','ís','en']};
+const conj=(inf,p)=>inf.slice(0,-2)+END[inf.slice(-2)][p];
+const PRON=['me','te','se','nos','os','se'];
+const PERS=['yo','tú','él/ella','nosotros','vosotros','ellos/ellas'];
+const SUBJ=[['Yo',0],['Tú',1],['Él',2],['Ella',2],['Lola',2],['Javi',2],['Nosotros',3],['Nosotras',3],['Lola y yo',3],['Vosotros',4],['Vosotras',4],['Ellos',5],['Ellas',5],['Mis amigos',5]];
+const BOOT=[0,1,2,5];
+const mk=(c,w,lay)=>({opts:shuffle([{h:c,c:true},...uniq(w).filter(x=>x!==c).map(h=>({h,c:false}))]),lay:lay||''});
+const tbl=rows=>`<table>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
+const B='<span class="blank">_____</span>';
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const deacc=t=>String(t).normalize('NFD').replace(/[̀-ͯ]/g,'');
+const norm=t=>String(t).toLowerCase().replace(/[¿?¡!.,;:«»"()]/g,' ').replace(/\s+/g,' ').trim();
+const others=(arr,x,n)=>shuffle(arr.filter(y=>y!==x)).slice(0,n);
+
+/* --- irregolari: cambio vocalico --- */
+const STEM=[['querer','ie','volere','un helado'],['pensar','ie','pensare','en las vacaciones'],['empezar','ie','cominciare','a estudiar a las cinco'],['cerrar','ie','chiudere','la puerta'],['preferir','ie','preferire','el chocolate'],['entender','ie','capire','la pregunta'],['perder','ie','perdere','el autobús'],
+['poder','ue','potere','salir esta tarde'],['dormir','ue','dormire','ocho horas'],['volver','ue','tornare','a casa a las dos'],['encontrar','ue','trovare','las llaves'],['contar','ue','raccontare','un chiste'],['recordar','ue','ricordare','la contraseña'],['jugar','ue','giocare','al fútbol'],
+['pedir','i','chiedere / ordinare','una pizza'],['servir','i','servire','la comida'],['repetir','i','ripetere','la frase']];
+const CHG=v=>v[0]==='jugar'?'u → ue':v[1]==='ie'?'e → ie':v[1]==='ue'?'o → ue':'e → i';
+function bootStem(inf,t){let b=inf.slice(0,-2);const from=t==='ue'?(inf==='jugar'?'u':'o'):'e',k=b.lastIndexOf(from);return b.slice(0,k)+t+b.slice(k+1)}
+const stemConj=(inf,t,p)=>(t&&BOOT.includes(p)?bootStem(inf,t):inf.slice(0,-2))+END[inf.slice(-2)][p];
+const wrongStem=(inf,t,p)=>(BOOT.includes(p)?inf.slice(0,-2):bootStem(inf,t))+END[inf.slice(-2)][p];
+const bootHint=(inf,t)=>`<b>${inf.toUpperCase()}</b> (${t==='i'?'e → i':t==='ue'?(inf==='jugar'?'u → ue':'o → ue'):'e → ie'})`+tbl(PERS.map((x,i)=>[x,stemConj(inf,t,i),BOOT.includes(i)?'👢 cambia':'—']))+'<br>Il cambio avviene <b>dentro lo "stivale"</b>: yo, tú, él, ellos. <b>Non</b> in nosotros e vosotros.';
+function genIrr(){
+  const v=pick(STEM),[s,p]=pick(SUBJ),ans=stemConj(v[0],v[1],p),r=rnd(),hint=bootHint(v[0],v[1]);
+  const w=[wrongStem(v[0],v[1],p),...others([0,1,2,3,4,5],p,2).map(i=>stemConj(v[0],v[1],i))];
+  if(r<.45)return {...mk(ans,w),prompt:`${s} ${B} <i>(${v[0]})</i> ${v[3]}.`,hint,exp:`${s} <b>${ans}</b> ${v[3]}. <span style="color:#aab">(${v[0]} = ${v[2]})</span>`};
+  if(r<.7)return {...mk(ans,w),kind:'type',ans:[ans],prompt:`✍️ Escribe el verbo:<br>${s} ${B} <i>(${v[0]})</i> ${v[3]}.`,hint,exp:`${s} <b>${ans}</b> ${v[3]}.`};
+  if(r<.87){const o=others(STEM,v,3);
+    if(rnd()<.5)return {...mk(v[2],o.map(x=>x[2])),prompt:`¿Qué significa <b>${v[0]}</b>?`,hint:'Pensa a una frase: «'+cap(stemConj(v[0],v[1],0))+' '+v[3]+'».',exp:`<b>${v[0]}</b> = ${v[2]}`};
+    return {...mk(v[0],o.map(x=>x[0])),prompt:`¿Qué verbo significa <b>«${v[2]}»</b>?`,hint:'Pensa alla forma di yo: '+shuffle(o.concat([v])).map(x=>stemConj(x[0],x[1],0)+' ('+x[0]+')').join(' · '),exp:`<b>${v[0]}</b> = ${v[2]} (yo ${stemConj(v[0],v[1],0)})`};}
+  return {...mk(CHG(v),['e → ie','o → ue','e → i','u → ue']),prompt:`<b>${cap(stemConj(v[0],v[1],0))}</b> <i>(${v[0]})</i> → ¿qué cambio vocálico?`,hint:'Confronta l\'infinito con la forma di yo: quale vocale cambia?',exp:`${v[0]} → <b>${stemConj(v[0],v[1],0)}</b>: ${CHG(v)}`};
+}
+/* --- irregolari alla 1ª persona --- */
+const YO=[['hacer','hago','hace','hacemos','faccio','fare','los deberes por la tarde'],['poner','pongo','pone','ponemos','metto','mettere','la mesa'],['salir','salgo','sale','salimos','esco','uscire','con mis amigos'],['traer','traigo','trae','traemos','porto','portare','el libro a clase'],['saber','sé','sabe','sabemos','so','sapere','la respuesta'],['conocer','conozco','conoce','conocemos','conosco','conoscere','a la profe'],['ver','veo','ve','vemos','vedo','vedere','la tele'],['dar','doy','da','damos','do','dare','un regalo a Lola'],['conducir','conduzco','conduce','conducimos','guido','guidare','un coche rojo'],['tener','tengo','tiene','tenemos','ho','avere','dos gatos'],['venir','vengo','viene','venimos','vengo','venire','a la escuela en bus'],['decir','digo','dice','decimos','dico','dire','la verdad'],['ir','voy','va','vamos','vado','andare','al cine'],['estar','estoy','está','estamos','sto','stare','en casa'],['oír','oigo','oye','oímos','sento','sentire','un ruido']];
+const regYo=v=>({oír:'oyo',ir:'io',ver:'vo',dar:'dao',estar:'esto'})[v[0]]||v[0].slice(0,-2)+'o';
+const YOHINT='<b>Prima persona irregolare</b><br>'+tbl([0,5,10].map(i=>YO.slice(i,i+5).map(v=>`${v[0]} → <b>${v[1]}</b>`)));
+function genYo(){
+  const v=pick(YO),r=rnd(),w=[regYo(v),v[2],v[3]];
+  if(r<.42)return {...mk(v[1],w),prompt:`👮 «¿Y tú?» — Yo ${B} <i>(${v[0]})</i> ${v[6]}.`,hint:YOHINT,exp:`Yo <b>${v[1]}</b> ${v[6]}. (${v[1]} = ${v[4]})`};
+  if(r<.75)return {...mk(v[1],w),kind:'type',ans:[v[1]],prompt:`✍️ Escribe la forma de <b>YO</b>:<br><b>${v[0]}</b> → yo ${B}`,hint:YOHINT,exp:`${v[0]} → yo <b>${v[1]}</b> (= ${v[4]})`};
+  const o=others(YO,v,3);
+  if(rnd()<.5)return {...mk(v[4],o.map(x=>x[4])),prompt:`¿Qué significa <b>${v[1]}</b>?`,hint:`Infinito: <b>${v[0]}</b> = ${v[5]}`,exp:`<b>${v[1]}</b> (${v[0]}) = ${v[4]}`};
+  return {...mk(v[0],o.map(x=>x[0])),prompt:`<b>${cap(v[1])}</b>… ¿cuál es el infinitivo?`,hint:YOHINT,exp:`<b>${v[1]}</b> → ${v[0]} (= ${v[5]})`};
+}
+/* --- hay / estar --- */
+const HE=[['En mi barrio ___ un parque muy grande.','hay','esistenza + un/una → HAY'],['El parque ___ cerca de la escuela.','está','dove si trova una cosa precisa (el/la) → ESTÁ'],['¿Dónde ___ los servicios?','están','dove si trovano (los/las) → ESTÁN'],['En la clase ___ veinte alumnos.','hay','numero + nome → HAY'],['___ muchos coches en la calle.','hay','muchos/muchas → HAY'],['Mis libros ___ en la mochila.','están','mis libros: cose precise → ESTÁN'],['La farmacia ___ al lado del supermercado.','está','posizione di una cosa precisa → ESTÁ'],['En la nevera no ___ leche.','hay','nome senza articolo → HAY'],['¿___ una farmacia por aquí?','hay','una → HAY'],['Roma ___ en Italia.','está','nome proprio + luogo → ESTÁ'],['En la plaza ___ una fuente y tres bancos.','hay','una / tres → HAY'],['Los chicos ___ en el polideportivo.','están','los chicos + luogo → ESTÁN'],['¿Dónde ___ la estación de metro?','está','la estación → ESTÁ'],['En mi habitación ___ una cama y un armario.','hay','una / un → HAY'],['Tu móvil ___ encima de la mesa.','está','tu móvil: cosa precisa → ESTÁ'],['No ___ nadie en la calle.','hay','nadie → HAY'],['La profe ___ en la escuela.','está','persona precisa + luogo → ESTÁ'],['En Torraccia ___ un centro comercial.','hay','un → HAY'],['Las llaves ___ en el coche.','están','las llaves → ESTÁN'],['¿Cuántos alumnos ___ en tu clase?','hay','cuántos → HAY']];
+const HEHINT='<b>HAY</b> (c\'è / ci sono) + un, una, unos, unas, numeri, muchos, nadie, nome senza articolo<br><b>ESTÁ / ESTÁN</b> (si trova / si trovano) + el, la, los, las, mi, tu, nomi propri';
+function genHE(it){
+  it=it||pick(HE);const [sen,ans,why]=it,start=/^¿?___/.test(sen),f=x=>start?cap(x):x;
+  return {...mk(f(ans),['hay','está','están','es'].map(f)),prompt:sen.replace('___',B),hint:HEHINT,exp:`${sen.replace('___','<b>'+f(ans)+'</b>')}<br>${why}`};
+}
+/* --- gustar --- */
+const GP=[['A mí','me'],['A ti','te'],['A Lola','le'],['A él','le'],['A nosotros','nos'],['A vosotros','os'],['A ellos','les'],['A mis amigos','les']];
+const GO=[['el chocolate',1],['los videojuegos',2],['bailar',1],['las películas de miedo',2],['la música rap',1],['los perros',2],['jugar al fútbol',1],['los lunes',2],['ir de compras',1],['las matemáticas',2],['el invierno',1],['las hamburguesas',2]];
+const GST={pos:['Me gusta el fútbol.','Me encanta la pizza.','Me gustan los gatos.','Me gusta ir al cine.','Me encantan las series de Netflix.'],neg:['No me gusta el pescado.','No me gustan los lunes.','No me gusta madrugar.','No me gustan las arañas.'],ypos:['Yo juego al tenis.','Yo hago deporte todos los días.','Yo tengo un perro.'],yneg:['Yo no veo la tele.','Yo nunca bebo café.','Yo no tengo móvil.']};
+const GHINT='<b>gusta</b> + una cosa / un verbo · <b>gustan</b> + tante cose<br>A mí <b>me</b> · a ti <b>te</b> · a él/ella <b>le</b> · a nosotros <b>nos</b> · a vosotros <b>os</b> · a ellos <b>les</b>';
+const AHINT=tbl([['frase','👍 d\'accordo','👎 non d\'accordo'],['Me gusta… / Yo juego…','también','no'],['No me gusta… / Yo no…','tampoco','sí']]);
+function genGustar(){
+  if(rnd()<.55){const [a,pr]=pick(GP),[o,n]=pick(GO),vb=rnd()<.75?'gustar':'encantar',f=n===1?vb.slice(0,-2)+'a':vb.slice(0,-2)+'an',fo=n===1?vb.slice(0,-2)+'an':vb.slice(0,-2)+'a',ans=pr+' '+f;
+    const op=pick(GP.filter(x=>x[1]!==pr))[1];
+    return {...mk(ans,[pr+' '+fo,op+' '+f,op+' '+fo]),prompt:`${a} ${B} <i>(${vb})</i> ${o}.`,hint:GHINT,exp:`${a} <b>${ans}</b> ${o}.`};}
+  const typ=pick(['pos','neg','ypos','yneg']),st=pick(GST[typ]),agree=rnd()<.5,neg=typ==='neg'||typ==='yneg',ans=neg?(agree?'tampoco':'sí'):(agree?'también':'no'),pre=typ[0]==='y'?'Yo':'A mí';
+  return {...mk(ans,['también','tampoco','sí','no']),prompt:`🗨️ Lola: «${st}»<br>Tú <span class="tag">${agree?'👍 sei d\'accordo':'👎 non sei d\'accordo'}</span> «${pre} ${B}.»`,hint:AHINT,exp:`«${st}» → ${agree?'👍':'👎'} <b>${pre} ${ans}.</b>`};
+}
+/* --- vestiti --- */
+const ROPA=[['👕','la camiseta'],['👖','los vaqueros'],['👗','el vestido'],['👟','las zapatillas'],['🧥','el abrigo'],['🧣','la bufanda'],['🧢','la gorra'],['👞','los zapatos'],['🧦','los calcetines'],['👔','la camisa'],['🩳','los pantalones cortos'],['🧤','los guantes'],['👒','el sombrero'],['🩱','el bañador'],['👢','las botas'],['🩴','las chanclas'],['🕶️','las gafas de sol'],['👜','el bolso']];
+const FRIO=['la bufanda','los guantes','el abrigo','las botas'],CALOR=['los pantalones cortos','el bañador','las chanclas','las gafas de sol'];
+const COLO=['rojo','blanco','negro','amarillo'],COLI=['azul','verde','gris'];
+function genRopa(){
+  const r=rnd(),a=pick(ROPA),o=others(ROPA,a,3),n=a[1].split(' ').slice(1).join(' ');
+  if(r<.3)return {...mk(a[1],o.map(x=>x[1])),big:a[0],prompt:'¿Qué es?',hint:`Comincia con <b>${n[0].toUpperCase()}</b>.`,exp:`${a[0]} = <b>${a[1]}</b>`};
+  if(r<.55)return {...mk(a[0],o.map(x=>x[0]),'emo'),prompt:`¿Dónde está <b>${a[1]}</b>?`,hint:o.slice(0,2).map(x=>`${x[0]} = ${x[1]}`).join('<br>'),exp:`<b>${a[1]}</b> = ${a[0]}`};
+  if(r<.75){const fr=rnd()<.5,c=pick(fr?FRIO:CALOR),w=others(fr?CALOR:FRIO,null,3);
+    return {...mk(c,w),prompt:`Hace mucho ${fr?'frío ❄️':'calor ☀️'}. ¿Qué te pones?`,hint:`frío = freddo · calor = caldo<br>${ROPA.filter(x=>[c,...w].includes(x[1])).map(x=>x[0]+' '+x[1]).join(' · ')}`,exp:`Hace ${fr?'frío':'calor'}: me pongo <b>${c}</b>.`};}
+  const item=pick(ROPA.filter(x=>!['los pantalones cortos','las gafas de sol'].includes(x[1]))),[art,...nn]=item[1].split(' '),nom=nn.join(' '),g=art==='el'||art==='los'?'m':'f',pl=art.endsWith('s'),ind={el:'un',la:'una',los:'unos',las:'unas'}[art];
+  let ans,w,c;if(rnd()<.7){c=pick(COLO);const st=c.slice(0,-1),F={ms:c,fs:st+'a',mp:st+'os',fp:st+'as'};ans=F[g+(pl?'p':'s')];w=Object.values(F);}
+  else{c=pick(COLI);const plf=c.endsWith('l')||c.endsWith('s')?c+'es':c+'s';ans=pl?plf:c;w=[pl?c:plf,c+'a',c+'os'];}
+  return {...mk(ans,w),prompt:`Llevo ${ind} ${nom} ${B} <i>(${c})</i>.`,hint:'<b>-o</b>: rojo / roja / rojos / rojas<br><b>azul, verde, gris</b>: uguali al maschile e femminile; plurale <b>azules, verdes, grises</b>',exp:`Llevo ${ind} ${nom} <b>${ans}</b>.`};
+}
+/* --- rutina --- */
+const REFLR=[['despertarse','ie','svegliarsi','a las siete'],['acostarse','ue','andare a letto','a las diez'],['vestirse','i','vestirsi','en cinco minutos'],['dormirse','ue','addormentarsi','en el sofá'],['levantarse','','alzarsi','muy tarde'],['ducharse','','fare la doccia','por la mañana'],['lavarse','','lavarsi','los dientes'],['peinarse','','pettinarsi','delante del espejo']];
+const rConj=(v,p)=>PRON[p]+' '+stemConj(v[0].slice(0,-2),v[1],p);
+const NUM=['','una','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','once','doce'];
+function hora(h,m){const H=m===45?h+1:h,hh=H>12?H-12:H;return `${hh===1?'a la':'a las'} ${NUM[hh]}${m===0?' en punto':m===15?' y cuarto':m===30?' y media':' menos cuarto'}`}
+const SEQ=[['Primero me despierto y después ___.','me levanto',['me acuesto','me duermo','ceno']],['Me ducho y después ___.','me visto',['me acuesto','me despierto','me duermo']],['Por la noche ceno y luego ___.','me acuesto',['me despierto','desayuno','me levanto']],['Me levanto y ___ en la cocina.','desayuno',['ceno','me acuesto','me duermo']]];
+function genRutina(){
+  const r=rnd();
+  if(r<.55){const v=pick(REFLR),[s,p]=pick(SUBJ),ans=rConj(v,p),b=v[0].slice(0,-2);
+    const w=[v[1]?PRON[p]+' '+wrongStem(b,v[1],p):PRON[(p+1)%5]+' '+stemConj(b,'',p),PRON[p]+' '+stemConj(b,v[1],(p+3)%6),stemConj(b,v[1],p)];
+    const hint=`<b>${v[0]}</b> = ${v[2]}<br>`+tbl(PERS.map((x,i)=>[x,rConj(v,i)]));
+    if(r<.33)return {...mk(ans,w),prompt:`${s} ${B} <i>(${v[0]})</i> ${v[3]}.`,hint,exp:`${s} <b>${ans}</b> ${v[3]}.`};
+    return {...mk(ans,w),kind:'type',ans:[ans],prompt:`✍️ Escribe:<br>${s} ${B} <i>(${v[0]})</i> ${v[3]}.`,hint,exp:`${s} <b>${ans}</b> ${v[3]}.`};}
+  if(r<.7){const v=pick(REFLR);return {...mk(v[2],others(REFLR,v,3).map(x=>x[2])),prompt:`¿Qué significa <b>${v[0]}</b>?`,hint:'Pensa alla tua mattina: cosa fai prima, cosa dopo?',exp:`<b>${v[0]}</b> = ${v[2]}`};}
+  if(r<.87){const h=6+Math.floor(rnd()*5),m=pick([0,15,30,45]),ans=hora(h,m),w=uniq([hora(h,(m+15)%60),hora(h,(m+30)%60),hora(h+1,m),hora(h-1,m),hora(h,(m+45)%60)]).filter(x=>x!==ans);
+    return {...mk(ans,shuffle(w).slice(0,3)),prompt:`⏰ <b>${h}:${String(m).padStart(2,'0')}</b> → Me levanto ${B}`,hint:':15 → y cuarto · :30 → y media · :45 → <b>menos cuarto</b> dell\'ora dopo (7:45 = las ocho menos cuarto)',exp:`${h}:${String(m).padStart(2,'0')} → me levanto <b>${ans}</b>`};}
+  const it=pick(SEQ);return {...mk(it[1],it[2]),prompt:it[0].replace('___',B),hint:'primero = prima · después / luego = dopo',exp:it[0].replace('___','<b>'+it[1]+'</b>')};
+}
+/* --- frequenza --- */
+const SCALE=[['siempre',100,'sempre'],['casi siempre',80,'quasi sempre'],['a menudo',60,'spesso'],['a veces',30,'a volte'],['casi nunca',10,'quasi mai'],['nunca',0,'mai']];
+const FREQ=[['todos los días',7,'w'],['dos veces a la semana',2,'w'],['una vez a la semana',1,'w'],['una vez al mes',1,'m'],['nunca',0,'w']];
+const FRG=[['No como carne ___.','nunca',['siempre','a veces','también']],['___ veo la tele: no me gusta.','Nunca',['Siempre','Todos los días','A menudo']],['Voy al gimnasio ___: lunes, miércoles y viernes.','tres veces a la semana',['una vez al mes','nunca','casi nunca']],['Me ducho ___: ¡cada mañana!','todos los días',['casi nunca','una vez al mes','nunca']]];
+const FHINT=tbl(SCALE.map(x=>[`<b>${x[0]}</b>`,x[2],x[1]+'%']))+'<br>Con <b>nunca</b> dopo il verbo serve <b>no</b> prima: <i>No como nunca</i> = <i>Nunca como</i>.';
+const bar=p=>`<span class="fbar"><i style="width:${p}%"></i></span> <b>${p}%</b>`;
+function genFrec(){
+  const r=rnd();
+  if(r<.35){const i=Math.floor(rnd()*6),c=SCALE[i],far=SCALE.filter((x,j)=>Math.abs(j-i)>=2);return {...mk(c[0],shuffle(far).slice(0,3).map(x=>x[0])),prompt:`Lola va al gimnasio… ${bar(c[1])}<br>¿Con qué frecuencia?`,hint:FHINT,exp:`${c[1]}% → <b>${c[0]}</b> (${c[2]})`};}
+  if(r<.6){const c=pick(SCALE);return {...mk(c[2],others(SCALE,c,3).map(x=>x[2])),prompt:`¿Qué significa <b>${c[0]}</b>?`,hint:FHINT,exp:`<b>${c[0]}</b> = ${c[2]}`};}
+  if(r<.82){const c=pick(FREQ),vis=c[2]==='m'?`🗓️ <b>1</b> vez cada mes`:`📅 ${['L','M','X','J','V','S','D'].map((d,k)=>`<span class="day ${k<c[1]?'on':''}">${d}</span>`).join('')}`;
+    return {...mk(c[0],others(FREQ,c,3).map(x=>x[0])),prompt:`Juego al baloncesto… ${vis}<br>¿Con qué frecuencia?`,hint:'vez = volta · veces = volte · a la semana = alla settimana · al mes = al mese',exp:`<b>${c[0]}</b>`};}
+  const it=pick(FRG);return {...mk(it[1],it[2]),prompt:it[0].replace('___',B),hint:FHINT,exp:it[0].replace('___','<b>'+it[1]+'</b>')};
+}
+/* --- tempo libero --- */
+const ACT=[['⚽','jugar al fútbol'],['🏀','jugar al baloncesto'],['🎮','jugar a los videojuegos'],['🎸','tocar la guitarra'],['🎹','tocar el piano'],['🏊','nadar'],['🚴','montar en bici'],['📚','leer'],['🎨','pintar'],['💃','bailar'],['🎧','escuchar música'],['📺','ver la tele'],['🛍️','ir de compras'],['🎬','ir al cine'],['🍳','cocinar'],['📸','hacer fotos'],['🛹','montar en monopatín'],['🏃','correr'],['🎤','cantar'],['🎾','jugar al tenis']];
+const VC=[['Los sábados ___ al tenis.','juego',['toco','hago','voy']],['Lola ___ el piano.','toca',['juega','hace','va']],['Nosotros ___ deporte tres veces a la semana.','hacemos',['jugamos','tocamos','vamos']],['Los domingos ___ de compras con mis amigas.','voy',['hago','juego','monto']],['¿Tú ___ la tele por la noche?','ves',['juegas','tocas','haces']],['Ellos ___ a los videojuegos.','juegan',['tocan','hacen','van']],['Yo ___ al cine los viernes.','voy',['hago','juego','veo']],['Mis amigos ___ en monopatín en el parque.','montan',['juegan','tocan','hacen']],['Yo ___ la guitarra en un grupo.','toco',['juego','hago','pongo']],['Javi ___ fotos con el móvil.','hace',['juega','toca','va']]];
+const LHINT='<b>jugar a</b> + sport / giochi (al fútbol, a los videojuegos)<br><b>tocar</b> + strumento (la guitarra, el piano)<br><b>hacer</b> deporte / fotos · <b>ir</b> al cine / de compras · <b>montar</b> en bici';
+function genLibre(){
+  const r=rnd(),a=pick(ACT),o=others(ACT,a,3);
+  if(r<.38)return {...mk(a[1],o.map(x=>x[1])),big:a[0],prompt:'¿Qué hace en su tiempo libre?',hint:LHINT,exp:`${a[0]} = <b>${a[1]}</b>`};
+  if(r<.62)return {...mk(a[0],o.map(x=>x[0]),'emo'),prompt:`¿Dónde está <b>${a[1]}</b>?`,hint:o.slice(0,2).map(x=>`${x[0]} = ${x[1]}`).join('<br>'),exp:`<b>${a[1]}</b> = ${a[0]}`};
+  const it=pick(VC);return {...mk(it[1],it[2]),prompt:it[0].replace('___',B),hint:LHINT,exp:it[0].replace('___','<b>'+it[1]+'</b>')};
+}
+/* --- comprensione --- */
+const TEXTS=[
+{t:'¡Hola! Me llamo Carlos y tengo trece años. Vivo en Sevilla. Me levanto a las siete y media y voy al instituto en bici. Por la tarde juego al baloncesto dos veces a la semana. No me gusta ver la tele: prefiero leer cómics.',
+ q:[['¿Cómo va Carlos al instituto?','en bici',['en autobús','a pie','en coche']],['¿Cuántas veces juega al baloncesto?','dos veces a la semana',['todos los días','nunca','una vez al mes']],['¿Qué prefiere hacer Carlos?','leer cómics',['ver la tele','jugar a los videojuegos','ir al cine']]]},
+{t:'Sofía es de Valencia. Los sábados por la mañana va de compras con sus amigas. Siempre lleva vaqueros y zapatillas, pero hoy lleva un vestido azul porque va a una fiesta. Por la noche vuelve a casa a las once.',
+ q:[['¿Qué hace Sofía los sábados por la mañana?','va de compras',['juega al tenis','duerme','estudia']],['¿Por qué lleva un vestido hoy?','porque va a una fiesta',['porque hace frío','porque va al instituto','porque llueve']],['¿Verdadero o falso? «Sofía nunca lleva vaqueros.»','Falso',['Verdadero']]]},
+{t:'Miguel es muy deportista. Se despierta a las seis, se ducha y sale a correr. Después desayuna cereales con leche. Los fines de semana duerme hasta las diez. A Miguel no le gustan los videojuegos, pero le encanta la música.',
+ q:[['¿Qué hace Miguel después de ducharse?','sale a correr',['desayuna','duerme','va al instituto']],['¿Hasta qué hora duerme los fines de semana?','hasta las diez',['hasta las seis','hasta las ocho','hasta mediodía']],['¿Qué le encanta a Miguel?','la música',['los videojuegos','el fútbol','la tele']]]},
+{t:'En mi barrio hay un parque, un polideportivo y dos supermercados. El polideportivo está al lado de la escuela. No hay cine, pero hay una biblioteca muy grande. Me gusta mi barrio porque es tranquilo.',
+ q:[['¿Dónde está el polideportivo?','al lado de la escuela',['al lado del cine','dentro del parque','al lado del supermercado']],['¿Hay un cine en el barrio?','No, no hay cine.',['Sí, hay un cine.','Sí, hay dos cines.','Sí, está en el parque.']],['¿Por qué le gusta su barrio?','porque es tranquilo',['porque es grande','porque hay un cine','porque es moderno']]]},
+{t:'Hola, Ana: ¿quieres venir al cine el viernes? La película empieza a las seis. Yo puedo ir a tu casa a las cinco y media y vamos juntas. ¡No te olvides la chaqueta, porque por la noche hace frío! Un beso, Lucía.',
+ q:[['¿Qué día van al cine?','el viernes',['el sábado','el domingo','el lunes']],['¿A qué hora empieza la película?','a las seis',['a las cinco y media','a las cinco','a las siete']],['¿Qué tiene que llevar Ana?','una chaqueta',['un bañador','una gorra','unas chanclas']]]},
+{t:'Pablo nunca desayuna en casa: compra un bocadillo en el bar de la escuela. Las clases empiezan a las ocho y terminan a las dos. Por la tarde hace los deberes y a veces juega a los videojuegos con su amigo Leo. Se acuesta a las diez.',
+ q:[['¿Dónde desayuna Pablo?','en el bar de la escuela',['en casa','en el parque','en casa de Leo']],['¿A qué hora terminan las clases?','a las dos',['a las ocho','a las diez','a las cuatro']],['¿Con qué frecuencia juega a los videojuegos?','a veces',['siempre','nunca','todos los días']]]},
+{t:'—Elena, ¿te gusta el fútbol?<br>—Sí, ¡me encanta! ¿Y a ti, Raúl?<br>—A mí no. Prefiero el baloncesto. ¿Y la música pop?<br>—No me gusta nada.<br>—¡A mí tampoco!',
+ q:[['¿Qué deporte prefiere Raúl?','el baloncesto',['el fútbol','el tenis','la natación']],['¿A Raúl le gusta la música pop?','No, no le gusta.',['Sí, le encanta.','Sí, un poco.','El texto no lo dice.']],['¿A Elena le gusta el fútbol?','Sí, le encanta.',['No, no le gusta.','No mucho.','El texto no lo dice.']]]},
+{t:'Dependienta: Hola, ¿qué quieres?<br>Cliente: Quiero unos pantalones negros y una camiseta. ¿Cuánto cuesta esta camiseta roja?<br>Dependienta: Cuesta doce euros.<br>Cliente: Vale, me la llevo.',
+ q:[['¿De qué color son los pantalones que quiere?','negros',['rojos','azules','blancos']],['¿Cuánto cuesta la camiseta?','12 euros',['2 euros','20 euros','10 euros']]]}];
+const mkComp=(T,x)=>({...mk(x[1],x[2],x[2].length<3?'two':'long'),text:T.t,prompt:x[0],hint:'Rileggi il testo con calma: cerca le parole della domanda e leggi la frase lì vicino.',exp:`<b>${x[1]}</b>`,topic:'comp'});
+const genComp=()=>{const T=pick(TEXTS);return mkComp(T,pick(T.q))};
+/* --- produzione --- */
+const ORD=['Me levanto a las siete y media','A mí también me gusta bailar','Hoy llevo una camiseta roja','En mi barrio hay un parque muy grande','Por la tarde hago los deberes','¿A qué hora te despiertas?','No me gustan los lunes','Mis amigos y yo vamos al cine','Mi camiseta favorita es azul','Los domingos duermo hasta las diez','¿Quieres venir a mi casa?','¿Dónde está la biblioteca?'];
+const V1='(juego|voy|hago|veo|salgo|leo|toco|monto|escucho|duermo|bailo|nado|como|estudio|me quedo|corro|dibujo|cocino|chateo|canto|pinto|paseo|quedo|navego)';
+const FRE='(siempre|casi siempre|a menudo|a veces|casi nunca|nunca|todos los dias|cada dia|una vez|dos veces|tres veces|los sabados|los domingos|los fines de semana)';
+const ROPRE='(camiseta|vaqueros|pantalones|vestido|zapatillas|abrigo|bufanda|gorra|zapatos|calcetines|camisa|chaqueta|sudadera|falda|jersey|botas|guantes|chandal|leggings|vaquero)';
+const WR=[
+{q:'¿A qué hora te levantas? Responde con una frase completa.',c:[['usa «me levanto»',/ me levanto /],['di l\'ora: «a las…»',/ a las? \w+/]],min:4},
+{q:'¿Qué haces los fines de semana? Escribe una o dos frases.',c:[['un verbo alla 1ª persona (juego, voy, hago, veo…)',new RegExp(' '+V1+' ')],['un\'espressione di frequenza (siempre, a veces, nunca…)',new RegExp(' '+FRE+' ')]],min:6},
+{q:'¿Qué te gusta hacer en tu tiempo libre? ¿Y qué no te gusta?',c:[['«me gusta» o «me encanta»',/ me (gusta|encanta)n? /],['«no me gusta»',/ no me gustan? /]],min:8},
+{q:'¿Qué ropa llevas hoy? Describe 2 cosas con el color.',c:[['«llevo»',/ llevo /],['almeno un capo di abbigliamento',new RegExp(ROPRE)],['un colore',/ (rojo|roja|rojos|rojas|blanc\w+|negr\w+|azul\w*|verde\w*|gris\w*|amarill\w+|ros\w+|marron\w*|naranja\w*|morad\w+) /]],min:6},
+{q:'¿Qué hay en tu barrio? ¿Dónde está tu escuela?',c:[['«hay»',/ hay /],['«está»',/ esta /]],min:8},
+{q:'Describe tu rutina de la mañana (2 o 3 frases).',c:[['almeno 2 verbi riflessivi (me levanto, me ducho…)',{test:t=>(t.match(/ me (levanto|ducho|visto|despierto|lavo|peino|arreglo|cepillo|maquillo|afeito|baño|preparo|seco)/g)||[]).length>=2}],['«primero», «después» o «luego»',/ (primero|despues|luego|mas tarde) /]],min:12},
+{q:'Lola dice: «Me encanta el invierno.» ¿Estás de acuerdo? Responde y explica por qué.',c:[['«a mí también» o «a mí no»',/ a mi (tambien|no) /],['«porque…»',/ porque /]],min:7},
+{q:'¿Qué haces después de la escuela? Usa «primero» y «después».',c:[['«primero»',/ primero /],['«después» o «luego»',/ (despues|luego) /],['un verbo alla 1ª persona',new RegExp(' '+V1+' ')]],min:8}];
+const genOrder=()=>{const s=pick(ORD);return {kind:'order',words:s.split(' '),prompt:'🧩 Ordena las palabras y forma la frase:',hint:'La prima parola ha la <b>maiuscola</b>. In spagnolo: soggetto → verbo → complementi.',exp:`<b>${s}</b>`,topic:'prod'}};
+const genWrite=(w)=>{w=w||pick(WR);return {kind:'write',prompt:`📻 ${w.q}`,checks:w.c.map(([l,re])=>({l,re})),minW:w.min,hint:'Scrivi frasi semplici e complete. Guarda la lista ✅: quando è tutta verde, premi Enviar.',exp:'¡Gracias! 📻 La profe leerá tu respuesta.',topic:'prod'}};
+
+/* --- volto della profe (per il fumetto) --- */
+function susSVG(s){
+  const HC='#d4521c',EC='#a0622d';
+  return `<svg class="sus" viewBox="0 0 100 200"><rect width="100" height="200" fill="#3b4150"/><g><path d="M21,55 Q18,122 30,124 L70,124 Q82,122 79,55 Z" fill="${HC}"/><rect x="44" y="80" width="12" height="12" fill="${s.skin}"/><rect x="40" y="150" width="7" height="44" fill="${s.skin}"/><rect x="53" y="150" width="7" height="44" fill="${s.skin}"/><path d="M33,88 L67,88 L78,162 L22,162 Z" fill="${s.shirt}"/><rect x="17" y="92" width="11" height="54" rx="5" fill="${s.shirt}"/><rect x="72" y="92" width="11" height="54" rx="5" fill="${s.shirt}"/><circle cx="22.5" cy="149" r="5" fill="${s.skin}"/><circle cx="77.5" cy="149" r="5" fill="${s.skin}"/><circle cx="50" cy="60" r="26" fill="${s.skin}"/><circle cx="24" cy="72" r="3" fill="#ffd54f"/><circle cx="76" cy="72" r="3" fill="#ffd54f"/>${[40,60].map(x=>`<circle cx="${x}" cy="62" r="6.5" fill="#fff"/><circle cx="${x}" cy="62.5" r="4.2" fill="${EC}"/><circle cx="${x}" cy="62.5" r="1.7" fill="#000"/>`).join('')}<path d="M50,64 L48,71 L52,71" stroke="rgba(0,0,0,.35)" stroke-width="1.5" fill="none"/><path d="M43,77 Q50,82 57,77" stroke="#c2185b" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M24,62 C22,20 78,20 76,62 C72,44 62,40 50,40 C38,40 28,44 24,62 Z" fill="${HC}"/></g><rect y="196" width="100" height="4" fill="#222"/></svg>`;
+}
+
+const STORY={
+ irr:{who:'🛵',name:'Tony',es:'¡Hola, {N}! Mis mecánicos no saben conjugar los verbos con cambio vocálico: quiero, puedo, pido… ¿Me ayudas?',it:'Verbi irregolari: e → ie, o → ue, u → ue, e → i (e il loro significato)'},
+ he:{who:'👵',name:'Doña Rosa',es:'En la plaza los turistas preguntan: ¿Hay una farmacia? ¿Dónde está el metro? ¡Ayúdame a responder!',it:'HAY (c\'è / ci sono) o ESTÁ / ESTÁN (dove si trova)'},
+ yo:{who:'👮',name:'Comisario Gómez',es:'Esta noche alguien robó una pizza gigante 🍕. Vamos a interrogar a los sospechosos: ¡responde siempre en primera persona!',it:'Prima persona irregolare: hago, pongo, salgo, conozco, sé… (e significato)'},
+ libre:{who:'🏅',name:'Entrenadora Marta',es:'¡Bienvenido al polideportivo! ¿Juegas, tocas o haces? Vamos a hablar del tiempo libre.',it:'Attività del tempo libero (jugar, tocar, hacer, ir…) e frequenza'},
+ rutina:{who:'🏠',name:'Lola',es:'En mi casa todos se despiertan tarde… ¿Me ayudas con la rutina y la frecuencia?',it:'Rutina: verbi riflessivi (anche con cambio vocalico), ore, espressioni di frequenza'},
+ gustar:{who:'🍿',name:'Javi',es:'En el cine todos discuten: ¿te gusta? ¿A ti también? ¡A mí tampoco!',it:'Gustar ed encantar · accordo e disaccordo: también, tampoco, sí, no'},
+ ropa:{who:'👗',name:'Carmen',es:'¡Rebajas en mi tienda de ropa! ¿Qué te pones hoy?',it:'Vestiti, colori e accordo, che cosa mettere col freddo e col caldo'},
+ comp:{who:'📚',name:'Señor Libro',es:'Lee los textos con atención y responde. ¡Despacio y con calma!',it:'Comprensione: leggi il testo e rispondi'},
+ prod:{who:'📻',name:'Pili, la locutora',es:'¡Estás en directo en Radio Torraccia! Ordena las frases y responde a mis preguntas con frases completas.',it:'Produzione: ordina e scrivi. La prof leggerà quello che scrivi!'},
+ final:{who:'👩‍🏫',name:'Profe Babuscio',es:'¡El examen final de tercero en mi escuela! Demuestra todo lo que sabes.',it:'Esame finale: domande di tutte le missioni + una risposta scritta. Servono 7 risposte giuste su 10'}};
+const TOPIC={irr:'Irregolari (cambio vocalico)',yo:'Irregolari alla 1ª persona',he:'Hay / estar',gustar:'Gustar · accordo/disaccordo',ropa:'Vestiti',rutina:'Rutina',frec:'Frequenza',libre:'Tempo libero',comp:'Comprensione',prod:'Produzione'};
+const GEN0={irr:genIrr,yo:genYo,he:()=>genHE(),gustar:genGustar,ropa:genRopa,rutina:genRutina,frec:genFrec,libre:genLibre,comp:genComp,prod:()=>rnd()<.5?genOrder():genWrite()};
+const GEN={};for(const k in GEN0)GEN[k]=()=>Object.assign(GEN0[k](),{topic:k});
+const MIXG={rutina:()=>rnd()<.65?GEN.rutina():GEN.frec(),libre:()=>rnd()<.7?GEN.libre():GEN.frec()};
+function makeQs(id,n){
+  if(id==='comp'){const T=shuffle(TEXTS).slice(0,2);return T.flatMap(t=>t.q.map(x=>mkComp(t,x))).slice(0,n)}
+  if(id==='prod'){const w=shuffle(WR);const o1=genOrder();let o2=genOrder();for(let k=0;k<20&&o2.exp===o1.exp;k++)o2=genOrder();return [o1,genWrite(w[0]),o2,genWrite(w[1]),genWrite(w[2])]}
+  if(id==='he'){return shuffle(HE).slice(0,n).map(it=>Object.assign(genHE(it),{topic:'he'}))}
+  if(id==='final'){const ks=shuffle(['irr','yo','he','gustar','ropa','rutina','frec','libre','comp']);return shuffle(ks.map(k=>GEN[k]())).concat([Object.assign(genWrite(),{topic:'prod'})])}
+  const G=MIXG[id]||GEN[id],out=[],seen=new Set();let t=0;
+  while(out.length<n&&t++<80){const q=G();if(seen.has(q.prompt))continue;seen.add(q.prompt);out.push(q)}return out;
+}
+
+/* ================= MONDO ================= */
+const W=3200,H=2800,RW=70,VX=[200,900,1600,2300,3000],HY=[200,1000,1800,2600];
+const blk=(i,j)=>({x:VX[i]+RW,y:HY[j]+RW,w:VX[i+1]-VX[i]-2*RW,h:HY[j+1]-HY[j]-2*RW});
+const SB='San Basilio',TO='Torraccia';
+const ZONES=[
+ {id:'irr',bx:0,by:0,name:'TALLER',bar:SB,color:'#d9731f',icon:'🛵'},
+ {id:'he',bx:1,by:0,name:'PLAZA',bar:SB,color:'#d8cba8',icon:'⛲',plaza:true},
+ {id:'yo',bx:0,by:1,name:'COMISARÍA',bar:SB,color:'#2d5fb8',icon:'🚓'},
+ {id:'final',bx:1,by:1,name:'ESCUELA',bar:SB,color:'#e0a526',icon:'🏫',school:true},
+ {id:'libre',bx:0,by:2,name:'POLIDEPORTIVO',bar:SB,color:'#2e7d32',icon:'🏅',court:true},
+ {id:'rutina',bx:2,by:0,name:'CASA DE LOLA',bar:TO,color:'#c75b9b',icon:'🏠'},
+ {id:'gustar',bx:3,by:0,name:'CINE',bar:TO,color:'#8e1b3a',icon:'🍿',cine:true},
+ {id:'ropa',bx:2,by:1,name:'TIENDA DE ROPA',bar:TO,color:'#00897b',icon:'👕'},
+ {id:'comp',bx:3,by:1,name:'BIBLIOTECA',bar:TO,color:'#6d4c41',icon:'📚'},
+ {id:'prod',bx:2,by:2,name:'RADIO TORRACCIA',bar:TO,color:'#455a64',icon:'📻',radio:true}];
+const NM=9,NEED_FINAL=7;
+const DECOR=[{bx:1,by:2,type:'casas'},{bx:3,by:2,type:'park'}];
+const OBST=[];
+for(const z of ZONES){const b=blk(z.bx,z.by);z.blk=b;
+  if(z.plaza){z.fount={x:b.x+b.w/2,y:b.y+b.h/2,r:70,circle:true};OBST.push(z.fount);z.mk={x:b.x+b.w/2,y:b.y+b.h/2+140}}
+  else{z.b={x:b.x+45,y:b.y+45,w:b.w-90,h:b.h-90};OBST.push(z.b);z.mk={x:b.x+b.w/2,y:b.y+b.h-22}}}
+for(const d of DECOR){const b=blk(d.bx,d.by);d.blk=b;if(d.type==='casas'){d.rects=[{x:b.x+45,y:b.y+45,w:b.w-90,h:(b.h-150)/2},{x:b.x+45,y:b.y+b.h/2+30,w:b.w-90,h:(b.h-150)/2}];OBST.push(...d.rects)}}
+let seed=7;const srnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const TREES=[];
+while(TREES.length<90){const side=Math.floor(srnd()*4);let x,y;
+  if(side===0){x=20+srnd()*100;y=srnd()*H}else if(side===1){x=W-120+srnd()*100;y=srnd()*H}else if(side===2){x=srnd()*W;y=20+srnd()*100}else{x=srnd()*W;y=H-120+srnd()*100}
+  if(VX.some(v=>Math.abs(x-v)<RW+28)||HY.some(h=>Math.abs(y-h)<RW+28))continue;if(side===2&&(Math.abs(x-900)<260||Math.abs(x-2300)<230))continue;TREES.push({x,y,r:16+srnd()*10})}
+{const p=ZONES[1].blk;[[60,60],[p.w-60,60],[60,p.h-60],[p.w-60,p.h-60],[140,p.h/2],[p.w-140,p.h/2]].forEach(([a,b])=>TREES.push({x:p.x+a,y:p.y+b,r:26}))}
+{const p=DECOR[1].blk;for(let i=0;i<14;i++)TREES.push({x:p.x+50+srnd()*(p.w-100),y:p.y+50+srnd()*(p.h-100),r:20+srnd()*12})}
+const CARCOL=['#e53935','#1e88e5','#43a047','#fdd835','#fb8c00','#8e24aa','#eceff1','#212121','#00acc1'];
+const parked=[[1390,1057,0],[550,257,0],[1100,943,Math.PI],[1950,1057,0],[2500,943,Math.PI],[550,1857,0],[1800,1743,Math.PI],[2500,2543,Math.PI],[843,1400,Math.PI/2],[1657,600,-Math.PI/2],[2243,2200,Math.PI/2],[3057,1400,-Math.PI/2],[257,2200,-Math.PI/2],[2650,1857,0]]
+ .map(([x,y,a],i)=>({x,y,angle:a,speed:0,r:22,color:CARCOL[i%CARCOL.length]}));
+const traffic=[];
+HY.forEach((h,i)=>{[[1,h+32],[-1,h-32]].forEach(([d,y])=>{for(let k=0;k<2;k++)traffic.push({x:(k*1600+i*450)%W,y,vx:d,vy:0,sp:2+rnd()*1.2,cur:2,r:22,color:pick(CARCOL)})})});
+VX.forEach((v,i)=>{[[1,v-32],[-1,v+32]].forEach(([d,x])=>{traffic.push({x,y:(i*600+300)%H,vx:0,vy:d,sp:2+rnd()*1.2,cur:2,r:22,color:pick(CARCOL)})})});
+
+/* ================= STATO ================= */
+const player={x:1300,y:1092,r:14,angle:0,walk:0,car:null};
+const PROFE={x:1130,y:1092,r:14,circle:true,met:false,cd:0,inside:false,look:{g:'f',alto:true,calvo:false,style:'largo',color:'pelirrojo',eyes:'marrones',gafas:false,barba:false,skin:'#ffdbac',shirt:'#2e7d32'}};OBST.push(PROFE);
+const TOUCH=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
+/* ===== INVIO STATISTICHE (Google Modulo) =====
+   Incolla qui il link del modulo e gli ID dei campi (entry.123...). Se url è vuoto, l'invio automatico è spento. */
+const FORM={url:'https://docs.google.com/forms/d/e/1FAIpQLSd7u0hIipJGDMMuZu71l-ha6yYrC-5XBy-ZH7Zublz3RdxknA/viewform',nombre:'entry.503374968',clase:'entry.1584441131',pct:'entry.180936985',repasar:'entry.1800772068',detalle:'entry.1212981127'};
+const ST={t0:Date.now(),tp:{},n:0,ok:0,rec:0,sentAt:-1,prod:[]};
+function rec(q,ok,txt){if(!q.topic)return;if(q.kind==='write'&&txt!==undefined)ST.prod.push({q:plain(q.prompt).replace(/^📻 /,''),t:txt,ok});if(q.retry){if(ok)ST.rec++;return}const t=ST.tp[q.topic]||(ST.tp[q.topic]={n:0,ok:0});t.n++;ST.n++;if(ok){t.ok++;ST.ok++}}
+const CLASSES=['3A','3B','3C'],LS='bc3_';
+let CLASE='';
+let wrongPool=[],NAME='Agente',TEAMS=['Equipo Rojo','Equipo Azul'];
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TN=i=>(i?'🔵 ':'🔴 ')+esc(TEAMS[i]);
+let police=null,stars=0,starClock=0,grace=0,paused=true,team=false,turn=0,money=[0],done=new Set(),M=null,answered=false,errors=0,bumpCd=0,sirenT=0,bes=false,carTip=false,district=SB;
+const K={up:0,down:0,left:0,right:0};
+const nDone=()=>[...done].filter(x=>x!=='final').length;
+
+/* ================= AUDIO / VOCE ================= */
+let AC=null,muted=false;
+function beep(f,d,type,v,slide){if(muted||!AC)return;try{const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type=type||'square';o.frequency.setValueAtTime(f,t);if(slide)o.frequency.linearRampToValueAtTime(f+slide,t+d);g.gain.setValueAtTime(v||.06,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d)}catch(e){}}
+const SFX={ok(){beep(660,.12);setTimeout(()=>beep(990,.2),110)},ko(){beep(200,.4,'sawtooth',.07,-90)},win(){[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.22),i*130))},bust(){[400,300,200].forEach((f,i)=>setTimeout(()=>beep(f,.3,'sawtooth',.07),i*220))},siren(a){beep(a?720:560,.25,'triangle',.025)},door(){beep(140,.08,'square',.05)}};
+function speak(html){try{const t=html.replace(/<span class="blank">[^<]*<\/span>/g,' … ').replace(/<[^>]+>/g,' ').replace(/[👇👉🔭🔎]/gu,'').replace(/\s+/g,' ');speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='es-ES';u.rate=bes?.8:.95;speechSynthesis.speak(u)}catch(e){toast('🔇 Lettura non disponibile')}}
+
+/* ================= UI ================= */
+const panel=$('#panel'),ov=$('#ov');
+const show=h=>{panel.innerHTML=h;ov.classList.add('show');panel.scrollTop=0};
+const hide=()=>ov.classList.remove('show');
+let toastT;function toast(m){const e=$('#toast');e.innerHTML=m;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),2600)}
+function hud(){
+  $('#money').innerHTML=team?`<span style="color:#ff7b7b">${TN(0)} $${money[0]}</span><br><span style="color:#7bb8ff">${TN(1)} $${money[1]}</span>`:`$${money[0]}`;
+  $('#money').classList.toggle('teams',team);
+  $('#stars').innerHTML=[1,2,3,4,5].map(i=>`<span class="st ${i<=stars?'on':''}">★</span>`).join('');
+  $('#stars').classList.toggle('flash',!!police);
+  $('#mis').textContent=`Misiones ${nDone()}/${NM}`;
+  $('#besb').classList.toggle('on',bes);document.body.classList.toggle('bes',bes);
+}
+function setBes(v){bes=v;hud()}
+function addStar(){stars=Math.min(5,stars+1);starClock=0;hud()}
+function startScreen(){
+  show(`<div class="logo">BARRIO CAOS 3<small>SAN BASILIO · TORRACCIA · TERCERO</small></div>
+  <ul class="ins">
+  <li>🕹️ <b>Muévete:</b> flechas o W A S D <em>· sul telefono: frecce sullo schermo</em></li>
+  <li>🚗 <b>Coche:</b> acércate a un coche con la 🔑 y pulsa E / ESPACIO (móvil: botón 🚗)</li>
+  <li>👩‍🏫 <b>La profe Babuscio</b> te espera delante de la <b>escuela</b> <em>· consigli e domande bonus</em></li>
+  <li>⭕ <b>${NM} misiones</b> en San Basilio y Torraccia <em>· si possono rigiocare con domande nuove</em></li>
+  <li>✍️ En algunas preguntas tienes que <b>escribir</b>: ¡cuidado con la ortografía! <em>· in Radio Torraccia scrivi di te</em></li>
+  <li>💰 Respuesta correcta = <b>$100</b> y una ⭐ menos · ⭐ Error = ¡la policía te persigue!</li>
+  <li>🏫 Con ${NEED_FINAL} misiones: <b>examen final</b> en la escuela.</li></ul>
+  <div class="names"><label for="pn">✏️ ¿Cómo te llamas? <span style="color:#aab;font-weight:normal;font-size:15px">· dai un nome al tuo personaggio</span></label><input id="pn" maxlength="14" placeholder="Me llamo…" autocomplete="off">
+  <select id="cl" style="font:inherit;font-size:18px;padding:8px;border-radius:10px;border:3px solid #888"><option value="">Clase…</option>${CLASSES.map(c=>`<option>${c}</option>`).join('')}</select>
+  <div class="tm"><input id="tn0" maxlength="16" placeholder="🔴 Equipo Rojo"><input id="tn1" maxlength="16" placeholder="🔵 Equipo Azul"></div><span style="color:#aab;font-size:14px">Nomi delle squadre: solo per la modalità 2 equipos (facoltativo)</span></div>
+  <label class="besbox"><input type="checkbox" id="besc"><span>🆘 <b>Modo ayuda</b> (BES / DSA)<br><small>3 risposte, niente da scrivere a mano, suggerimenti sempre visibili, testo più grande, polizia più lenta</small></span></label>
+  <div class="row"><button class="btn" id="m1">👤 1 jugador</button><button class="btn alt" id="m2">🔴🔵 2 equipos</button></div>`);
+  try{const n=localStorage.getItem(LS+'name');if(n)$('#pn').value=n;const c=localStorage.getItem(LS+'cl');if(c)$('#cl').value=c}catch(e){}
+  const go=t=>{const v=id=>($('#'+id).value||'').trim().replace(/\s+/g,' ');NAME=v('pn')||'Agente';CLASE=$('#cl').value;TEAMS=[v('tn0')||'Equipo Rojo',v('tn1')||'Equipo Azul'];
+    try{localStorage.setItem(LS+'name',NAME);localStorage.setItem(LS+'cl',CLASE)}catch(e){}
+    team=t;money=t?[0,0]:[0];setBes($('#besc').checked);try{AC=AC||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}hide();paused=false;grace=60;hud();toast('👩‍🏫 ¡Habla con la profe! ⬅')};
+  $('#m1').onclick=()=>go(false);$('#m2').onclick=()=>go(true);
+}
+/* ---- domande ---- */
+function prepQ(q){
+  if(bes&&q.kind==='type'&&q.opts)q=Object.assign({},q,{kind:'mc'});
+  if(bes&&q.kind==='write')q=Object.assign({},q,{minW:Math.max(3,Math.ceil(q.minW*.6))});
+  if(bes&&(!q.kind||q.kind==='mc')&&q.opts&&q.opts.length>3){const drop=pick(q.opts.filter(o=>!o.c));q=Object.assign({},q,{opts:q.opts.filter(o=>o!==drop)})}
+  return q;
+}
+function qHTML(q,head){
+  const k=q.kind||'mc';let body='';
+  if(k==='mc')body=`<div class="opts ${q.lay==='emo'?'':q.lay}">${q.opts.map((o,i)=>`<button class="opt ${q.lay==='emo'?'emo':''}" data-i="${i}">${q.lay==='emo'?'':`<span class="n">${i+1}</span>`}${o.h}</button>`).join('')}</div>`;
+  else if(k==='type')body=`<div class="typ"><input id="ti" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Escribe aquí…"><button class="btn" id="tc">Comprobar ✔</button></div><div class="acc">${['á','é','í','ó','ú','ñ'].map(c=>`<button class="tool ak" type="button">${c}</button>`).join('')}</div>`;
+  else if(k==='order'){let idx=q.words.map((w,i)=>i);for(let t=0;t<10&&idx.every((x,i)=>x===i);t++)idx=shuffle(idx);
+    body=`<div class="oline" id="ol"></div><div class="otiles" id="ot">${idx.map(i=>`<button class="tile" data-i="${i}">${esc(q.words[i])}</button>`).join('')}</div><div class="row" style="justify-content:flex-start"><button class="tool" id="or">↺ Borrar</button><button class="btn" id="oc">Comprobar ✔</button></div>`;}
+  else if(k==='write')body=`<textarea id="tw" rows="4" placeholder="Escribe aquí en español…"></textarea><ul class="chk" id="chk"></ul><div class="row" style="justify-content:flex-start"><button class="btn" id="ws">Enviar ✔</button></div>`;
+  return `${head}${q.big?`<div class="big">${q.big}</div>`:''}${q.text?`<div class="txt">${q.text}</div>`:''}
+   <div class="q">${q.prompt}</div>${body}
+   <div class="tools"><button class="tool" id="tl">🔊 Leer</button>${q.hint?`<button class="tool" id="th">💡 Pista</button>`:''}</div>
+   ${q.hint?`<div class="hbox ${bes?'show':''}" id="hb">💡 ${q.hint}</div>`:''}<div id="fb"></div>`;
+}
+function markQ(q,i){panel.querySelectorAll('.opt').forEach((b,j)=>{if(q.opts[j].c)b.classList.add('ok');else if(j===i)b.classList.add('ko')})}
+function bindQ(q,res){
+  $('#tl').onclick=()=>speak((q.text?q.text+'. ':'')+q.prompt);
+  if(q.hint)$('#th').onclick=()=>$('#hb').classList.toggle('show');
+  const k=q.kind||'mc';
+  if(k==='mc')panel.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{if(answered)return;const i=+b.dataset.i;markQ(q,i);res(q.opts[i].c,q.opts[i],'')});
+  else if(k==='type'){const inp=$('#ti');setTimeout(()=>{try{inp.focus()}catch(e){}},60);
+    panel.querySelectorAll('.ak').forEach(b=>b.onclick=()=>{const a=inp.selectionStart??inp.value.length,z=inp.selectionEnd??a;inp.value=inp.value.slice(0,a)+b.textContent+inp.value.slice(z);inp.focus();try{inp.setSelectionRange(a+1,a+1)}catch(e){}});
+    const go=()=>{if(answered)return;const v=norm(inp.value);if(!v){toast('✍️ Escribe tu respuesta');return}
+      const A=q.ans.map(norm);let ok=A.includes(v),note='';
+      if(!ok&&A.map(deacc).includes(deacc(v))){ok=true;note=`<br>⚠️ ¡Ojo con la tilde! Si scrive <b>${q.ans[0]}</b>.`}
+      inp.disabled=true;inp.classList.add(ok?'okb':'kob');res(ok,null,note+(ok?'':`<br>Hai scritto: <s>${esc(inp.value)}</s>`),inp.value)};
+    $('#tc').onclick=go;inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}});}
+  else if(k==='order'){const line=$('#ol'),tiles=$('#ot');let built=[];
+    const draw=()=>{line.innerHTML=built.length?built.map((i,j)=>`<button class="tile" data-j="${j}">${esc(q.words[i])}</button>`).join(''):'<span style="color:#889">Toca las palabras en orden…</span>';
+      tiles.querySelectorAll('.tile').forEach(b=>b.style.visibility=built.includes(+b.dataset.i)?'hidden':'visible');
+      line.querySelectorAll('.tile').forEach(b=>b.onclick=()=>{if(answered)return;built.splice(+b.dataset.j,1);draw()})};
+    tiles.querySelectorAll('.tile').forEach(b=>b.onclick=()=>{if(answered)return;built.push(+b.dataset.i);draw()});
+    $('#or').onclick=()=>{if(answered)return;built=[];draw()};
+    $('#oc').onclick=()=>{if(answered)return;if(built.length<q.words.length){toast('🧩 Usa todas las palabras');return}
+      const s=built.map(i=>q.words[i]).join(' '),ok=s===q.words.join(' ');line.classList.add(ok?'okb':'kob');res(ok,null,ok?'':`<br>Hai scritto: <s>${esc(s)}</s>`,s)};
+    draw();}
+  else if(k==='write'){const ta=$('#tw');let tried=false;
+    const ev=()=>{const raw=norm(ta.value),t=' '+deacc(raw)+' ',n=raw?raw.split(' ').length:0,r=q.checks.map(c=>c.re.test?c.re.test(t):c.re.test(t)),okN=n>=q.minW;
+      $('#chk').innerHTML=q.checks.map((c,i)=>`<li class="${r[i]?'y':''}">${r[i]?'✅':'⬜'} ${c.l}</li>`).join('')+`<li class="${okN?'y':''}">${okN?'✅':'⬜'} almeno ${q.minW} parole <b>(${n})</b></li>`;return r.every(Boolean)&&okN};
+    ta.addEventListener('input',ev);ev();setTimeout(()=>{try{ta.focus()}catch(e){}},60);
+    $('#ws').onclick=()=>{if(answered)return;const pass=ev();
+      if(pass||tried){ta.disabled=true;res(pass,null,pass?'':'<br>Mancava qualcosa nella lista ⬜. La prof leggerà comunque la tua risposta.',ta.value.trim())}
+      else{tried=true;$('#ws').textContent='Enviar así ➜';toast('Mancano dei punti ⬜: correggi, oppure premi di nuovo per inviare così')}};}
+}
+const faceSVG=()=>susSVG(PROFE.look).replace('viewBox="0 0 100 200"','viewBox="16 20 68 68"');
+const BRAVO=()=>`<div class="pfb"><div class="face">${faceSVG()}</div><div class="bub">¡Ah, ${esc(NAME)}, esta vez has acertado! 🎉</div></div>`;
+const cloneQ=q=>Object.assign({},q,{opts:q.opts?shuffle(q.opts):q.opts,retry:true,tries:(q.tries||0)+1});
+function poolAdd(q){if(q.kind==='write')return;if(!wrongPool.some(x=>x.prompt===q.prompt&&x.text===q.text))wrongPool.push(q)}
+function poolDel(q){wrongPool=wrongPool.filter(x=>!(x.prompt===q.prompt&&x.text===q.text))}
+function startMission(z){
+  paused=true;for(const k in K)K[k]=0;
+  const st=STORY[z.id];let qs=makeQs(z.id,z.id==='final'?10:5).map(prepQ);
+  if(z.id==='final'&&wrongPool.length){const w=shuffle(wrongPool).slice(0,3).map(q=>prepQ(Object.assign(cloneQ(q),{retry:false,fromPool:true})));qs=shuffle(w.concat(qs.slice(w.length,9))).concat(qs.slice(9))}
+  M={z,qs,i:0,ok:0,res:[],replay:done.has(z.id)};
+  const pic=z.id==='final'?`<div class="profe"><div class="pic">${susSVG(PROFE.look)}</div><div>`:`<div style="overflow:hidden;margin-top:10px"><div class="who">${st.who}</div><div>`;
+  show(`<div class="mtitle">${z.icon} ${z.name}<small>📍 ${z.bar}${M.replay?' · nuove domande!':''}</small></div>${pic}<p class="story"><b>${st.name}:</b> ${st.es.replace('{N}','<b>'+esc(NAME)+'</b>')}</p><p class="it">${st.it}</p></div></div><button class="btn" id="go">¡Vamos! ▶</button>`);
+  $('#go').onclick=showQ;
+}
+function showQ(){
+  const q=M.qs[M.i];answered=false;
+  const dots=M.qs.map((_,i)=>`<span class="${i<M.i?M.res[i]:i===M.i?'cur':''}"></span>`).join('');
+  const tt=team?`<div class="turn t${turn}">Turno: ${TN(turn)}</div>`:'';
+  show(qHTML(q,`<div class="top"><div class="mtitle" style="font-size:23px">${M.z.icon} ${M.z.name}</div><div class="dots">${dots}</div></div>${tt}${q.retry||q.fromPool?'<div class="rtag">🔁 ¡Otra vez! Questa domanda l\'avevi sbagliata</div>':''}`));
+  bindQ(q,(ok,o,note,txt)=>finishQ(q,ok,o,note,txt));
+}
+function finishQ(q,ok,o,note,txt){
+  if(answered)return;answered=true;
+  const exp=q.expF?q.expF(o):q.exp,again=q.retry||q.fromPool,gain=q.retry?50:100;let more='';rec(q,ok,txt);
+  if(ok){if(!q.retry)M.ok++;M.res.push('ok');money[team?turn:0]+=gain;if(stars>0){stars--;starClock=0}SFX.ok();if(again){poolDel(q);setTimeout(()=>speak('¡Ah, '+NAME+', esta vez has acertado!'),350)}}
+  else{M.res.push('ko');errors++;addStar();SFX.ko();
+    if(q.kind!=='write'){poolAdd(q);if((q.tries||0)<2){M.qs.splice(Math.min(M.i+3,M.qs.length),0,cloneQ(q));more='<br><span style="color:#f5c400">🔁 Attenzione: questa domanda tornerà più avanti!</span>'}}}
+  hud();
+  $('#fb').innerHTML=`<div class="fb ${ok?'ok':'ko'}">${ok&&again?BRAVO():''}${ok?`✅ <b>¡Correcto! +$${gain}</b>`:(q.kind==='write'?'📝 <b>Inviato, ma incompleto: +1 ⭐</b>':'❌ <b>¡Error! +1 ⭐</b>')}<br>${exp}${note||''}${more}</div><button class="btn" id="nx">Continuar ▶</button>`;
+  $('#nx').onclick=nextQ;$('#nx').scrollIntoView({block:'nearest'});try{$('#nx').focus()}catch(e){}
+}
+function nextQ(){M.i++;if(team)turn=1-turn;if(M.i<M.qs.length)showQ();else endMission()}
+function endMission(){
+  const z=M.z,fin=z.id==='final',need=fin?7:3,pass=M.ok>=need;let extra='';
+  if(pass){if(!team&&!M.replay){const b=fin?1000:250;money[0]+=b;extra=`<p class="story" style="text-align:center">Bonus: <b style="color:#7CFC7C">+$${b}</b></p>`}done.add(z.id);SFX.win()}else SFX.ko();
+  hud();if(pass&&fin)return victory();
+  const left=NEED_FINAL-nDone();
+  show(`<div class="res">${pass?'✅':'❌'}</div><div class="mtitle" style="text-align:center">${pass?'¡MISIÓN CUMPLIDA!':'MISIÓN FALLIDA'}<small style="font-size:20px;color:#fff">${pass?'¡Bien hecho, ':'¡Ánimo, '}${esc(NAME)}!</small></div>
+   <p class="story" style="text-align:center">Respuestas correctas: <b>${M.ok}/${M.qs.filter(q=>!q.retry).length}</b> <span style="font-size:.7em;color:#aab">(al primo tentativo)</span></p>${extra}
+   <p class="it" style="text-align:center">${pass?(left>0?`Ancora ${left} missioni per sbloccare l'esame finale a scuola.`:'Esame finale sbloccato! Vai alla 🏫 Escuela.'):`Servono almeno ${need} risposte giuste. Riprova: esci dal cerchio e rientra.`}</p>
+   <div class="row"><button class="btn" id="back">Volver a la calle 🚗</button></div>`);
+  $('#back').onclick=closeMission;
+}
+function closeMission(){hide();M=null;paused=false;grace=150}
+function victory(){
+  let w='';if(team)w=money[0]===money[1]?'¡Empate!':money[0]>money[1]?'🏆 Gana '+TN(0):'🏆 Gana '+TN(1);
+  show(`<div class="res">🏆💰🎉</div><div class="logo" style="font-size:clamp(30px,6vw,54px)">¡SAN BASILIO Y<br>TORRACCIA SON TUYOS!</div><p class="story" style="text-align:center">¡Enhorabuena, <b>${esc(NAME)}</b>! 👩‍🏫 La profe está muy orgullosa.</p>
+  <p class="story" style="text-align:center;margin-top:16px">${team?`${TN(0)} $${money[0]} · ${TN(1)} $${money[1]}<br><b>${w}</b>`:`Dinero total: <b style="color:#7CFC7C">$${money[0]}</b>`}<br>Errores: ${errors}</p>
+  <div class="row"><button class="btn" id="rep" style="background:#4a90d9;color:#fff">📊 Resoconto</button><button class="btn" id="cont">Seguir jugando 🚗</button><button class="btn alt" id="again">Nueva partida 🔁</button></div>`);
+  sendStats();$('#again').onclick=()=>location.reload();$('#cont').onclick=closeMission;$('#rep').onclick=()=>showReport(closeMission);
+}
+function askReplay(z){
+  paused=true;for(const k in K)K[k]=0;
+  show(`<div class="mtitle">${z.icon} ${z.name}<small>📍 ${z.bar}</small></div><p class="story">✅ ¡Ya has cumplido esta misión! ¿Quieres jugar otra vez con <b>preguntas nuevas</b>?</p><p class="it">Si gioca di nuovo con frasi e verbi diversi (senza bonus finale).</p>
+  <div class="row" style="justify-content:flex-start"><button class="btn" id="go">¡Sí! ▶</button><button class="btn alt" id="no">No</button></div>`);
+  $('#go').onclick=()=>startMission(z);$('#no').onclick=closeMission;
+}
+/* ---- profe ---- */
+const PDESC=['Es pelirroja. Tiene el pelo largo y liso y los ojos marrones. No lleva gafas.','Es rubia. Tiene el pelo largo y liso y los ojos marrones. No lleva gafas.','Es pelirroja. Tiene el pelo corto y rizado y los ojos verdes. No lleva gafas.','Es pelirroja. Tiene el pelo largo y liso y los ojos azules. Lleva gafas.','Es morena. Tiene el pelo largo y los ojos marrones. Lleva gafas.'];
+function nextMission(){let t=null,td=1e9;for(const z of ZONES){if(done.has(z.id)||(z.id==='final'&&nDone()<NEED_FINAL))continue;const d=dist(z.mk,ent());if(d<td){td=d;t=z}}return t}
+const profeBox=html=>`<div class="profe"><div class="pic">${susSVG(PROFE.look)}</div><div><div class="mtitle" style="font-size:26px">👩‍🏫 Profe Babuscio</div>${html}</div></div>`;
+function askOne(q,reward,cb){
+  q=prepQ(q);answered=false;
+  show(qHTML(q,`<div class="mtitle" style="font-size:23px">👩‍🏫 Pregunta de la profe</div>${q.retry?'<div class="rtag">🔁 Ripasso: questa l\'avevi sbagliata</div>':''}${team?`<div class="turn t${turn}">Turno: ${TN(turn)}</div>`:''}`));
+  bindQ(q,(ok,o,note,txt)=>{if(answered)return;answered=true;if(!q.isProfe)rec(q,ok,txt);
+    if(ok){money[team?turn:0]+=reward;if(stars>0){stars--;starClock=0}SFX.ok();if(q.retry){poolDel(q);setTimeout(()=>speak('¡Ah, '+NAME+', esta vez has acertado!'),350)}}else{SFX.ko();if(!q.isProfe)poolAdd(q)}
+    if(team)turn=1-turn;hud();const exp=q.expF?q.expF(o):q.exp;
+    $('#fb').innerHTML=`<div class="fb ${ok?'ok':'ko'}">${ok&&q.retry?BRAVO():''}${ok?`✅ <b>¡Muy bien! +$${reward}</b>`:'❌ <b>¡Uy! Esta vez la profe no te pone estrellas.</b>'}<br>${exp}${note||''}</div><button class="btn" id="nx">Continuar ▶</button>`;
+    $('#nx').onclick=cb;$('#nx').scrollIntoView({block:'nearest'})});
+}
+function talkProfe(){
+  paused=true;for(const k in K)K[k]=0;
+  const btn=TOUCH?'el botón <b>🚗</b> (abajo a la derecha)':'<b>E</b> o <b>ESPACIO</b>';
+  if(!PROFE.met){PROFE.met=true;
+    show(profeBox(`<p class="story">¡Hola, <b>${esc(NAME)}</b>! Soy la <b>profesora Babuscio</b>. Esta es mi <b>escuela</b>. ¡Bienvenidos a tercero!</p>
+     <p class="story">Soy pelirroja, tengo el pelo largo y liso y los ojos marrones. ¡No llevo gafas!</p>
+     <p class="story">🚗 ¿Ves los coches con la <b>🔑</b>? Acércate y pulsa ${btn} para subir.</p>
+     <p class="story">⭕ Hay ${NM} misiones. Con ${NEED_FINAL}, ¡vuelve aquí para el examen final! En la <b>Radio Torraccia</b> vas a escribir sobre ti: yo leo todas las respuestas. 😉</p>
+     <p class="it">Ciao! Le auto con la chiave 🔑 si possono guidare. Se una domanda è difficile usa 💡 Pista e 🔊 Leer. Prima però… una domanda su di me!</p>
+     <button class="btn" id="go">¿Cómo soy? ▶</button>`));
+    $('#go').onclick=()=>askOne({...mk(PDESC[0],shuffle(PDESC.slice(1)).slice(0,2),'long'),isProfe:true,prompt:'¿Cómo es la profesora Babuscio?',hint:'pelirroja = coi capelli rossi · liso = liscio · rizado = riccio · los ojos = gli occhi · lleva gafas = porta gli occhiali',exp:PDESC[0]},100,closeMission);
+    return;}
+  const t=nextMission();
+  if(PROFE.cd>0){paused=false;toast(`👩‍🏫 ¡Ánimo! ${t?`Ahora ve a: <b>${t.name}</b> ${t.icon} (${t.bar})`:'¡Lo has hecho todo!'}`);return}
+  PROFE.cd=1800;
+  const pool=Object.keys(GEN).filter(x=>done.has(x)&&x!=='prod');const id=pick(pool.length?pool:['he','gustar','libre']);
+  show(profeBox(`<p class="story">¡Hola otra vez, <b>${esc(NAME)}</b>! ${t?`Tu próxima misión: <b>${t.name}</b> ${t.icon} en ${t.bar}.`:'¡Eres un campeón!'}</p>
+   <p class="story">${wrongPool.length?`Tienes <b>${wrongPool.length}</b> preguntas para repasar. ¿Probamos una?`:'¿Una pregunta extra?'} Si aciertas ganas <b>$50</b> y una estrella menos.</p><p class="it">Domanda bonus: se sbagli, nessuna stella in più.</p>
+   <div class="row" style="justify-content:flex-start"><button class="btn" id="go">¡Sí! ▶</button><button class="btn alt" id="no">Ahora no</button></div>`));
+  $('#go').onclick=()=>askOne(wrongPool.length?cloneQ(pick(wrongPool)):GEN[id](),50,closeMission);$('#no').onclick=()=>{PROFE.cd=0;closeMission()};
+}
+/* ---- resoconto ---- */
+const plain=h=>String(h).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+function repData(){
+  const mins=Math.round((Date.now()-ST.t0)/60000),pct=ST.n?Math.round(ST.ok/ST.n*100):0;
+  const rows=Object.keys(TOPIC).filter(k=>ST.tp[k]).map(k=>{const t=ST.tp[k];return {k,name:TOPIC[k],n:t.n,ok:t.ok,p:Math.round(t.ok/t.n*100)}});
+  const weak=rows.filter(r=>r.n>=2&&r.p<60).map(r=>r.name),who=team?TEAMS.join(' vs '):NAME,miss=[...done].map(id=>ZONES.find(z=>z.id===id).name);
+  const prod=ST.prod.length?'\nPRODUZIONE SCRITTA:\n'+ST.prod.map(x=>`- ${x.q}\n  → "${x.t}" ${x.ok?'(completa)':'(incompleta)'}`).join('\n'):'';
+  const txt=`BARRIO CAOS 3 (terze) – Resoconto\n${who}${CLASE?' · '+CLASE:''} · ${new Date().toLocaleDateString('it-IT')}\nRisposte giuste: ${ST.ok}/${ST.n} (${pct}%) · Recuperate al 2° tentativo: ${ST.rec}\nMissioni: ${miss.length?miss.join(', '):'nessuna'} · Tempo: ${mins} min${bes?' · Modo ayuda':''}\n`+rows.map(r=>`- ${r.name}: ${r.ok}/${r.n} (${r.p}%)`).join('\n')+`\nDa ripassare: ${weak.length?weak.join(', '):'niente!'}`+prod;
+  return {mins,pct,rows,weak,who,miss,txt};
+}
+function sendStats(beacon){
+  if(!FORM.url||ST.n===0||ST.sentAt===ST.n)return false;
+  const d=repData(),b=new URLSearchParams(),put=(k,v)=>{if(FORM[k])b.append(FORM[k],v)};
+  put('nombre',d.who);put('clase',CLASE);put('pct',d.pct+'%');put('repasar',d.weak.join(', ')||'—');put('detalle',d.txt);
+  const url=FORM.url.replace(/\/viewform.*$/,'/formResponse');
+  try{if(beacon&&navigator.sendBeacon)navigator.sendBeacon(url,b);else fetch(url,{method:'POST',mode:'no-cors',body:b}).catch(()=>{})}catch(e){return false}
+  ST.sentAt=ST.n;return true;
+}
+addEventListener('pagehide',()=>sendStats(true));
+function showReport(after){
+  paused=true;const d=repData(),col=p=>p>=80?'#3c3':p>=60?'#f5c400':'#e8452c';
+  const rows=d.rows.length?d.rows.map(r=>`<tr><td>${r.name}</td><td style="text-align:right">${r.ok}/${r.n}</td><td style="width:36%"><div style="background:#333;border-radius:6px;height:16px"><div style="width:${r.p}%;background:${col(r.p)};height:16px;border-radius:6px"></div></div></td><td style="text-align:right;font-weight:bold;color:${col(r.p)}">${r.p}%</td></tr>`).join(''):'<tr><td>Ancora nessuna risposta.</td></tr>';
+  const prod=ST.prod.length?`<p class="story">✍️ <b>Le tue risposte scritte</b></p>${ST.prod.map(x=>`<div class="txt" style="font-size:16px;margin:6px 0"><b>${esc(x.q)}</b><br>${esc(x.t)} ${x.ok?'✅':'⬜'}</div>`).join('')}`:'';
+  show(`<div class="mtitle">📊 Resoconto<small>${esc(d.who)}${CLASE?' · '+CLASE:''} · ${new Date().toLocaleDateString('it-IT')} · ${d.mins} min${bes?' · Modo ayuda':''}</small></div>
+   <p class="story">Risposte giuste: <b style="color:${col(d.pct)}">${ST.ok}/${ST.n} (${d.pct}%)</b> · Recuperate dopo l'errore: <b>${ST.rec}</b></p>
+   <p class="it" style="font-style:normal">Missioni completate: ${d.miss.length?d.miss.join(', '):'nessuna'}</p>
+   <table style="width:100%;border-collapse:collapse;font-size:17px">${rows}</table>
+   <p class="story">📌 Da ripassare: <b>${d.weak.length?d.weak.join(', '):'niente, bravissimo/a!'}</b></p>${prod}
+   <p class="it">${FORM.url?'Il resoconto viene inviato alla prof.':'Per inviarlo alla prof: fai uno screenshot oppure copia il testo.'}</p>
+   <div class="row" style="justify-content:flex-start">${FORM.url?'<button class="btn" id="snd">📤 Invia alla prof</button>':''}<button class="btn" id="cpy" style="background:#4a90d9;color:#fff">📋 Copia</button><button class="btn alt" id="back">${after?'Continuar':'Chiudi'}</button></div>`);
+  $('#cpy').onclick=()=>{try{navigator.clipboard.writeText(d.txt).then(()=>toast('📋 Copiato!'),()=>toast('Copia non riuscita: fai uno screenshot'))}catch(e){toast('Copia non riuscita: fai uno screenshot')}};
+  if(FORM.url)$('#snd').onclick=()=>{toast(sendStats()||ST.sentAt===ST.n?'📤 ¡Enviado a la profe!':'Niente di nuovo da inviare')};
+  $('#back').onclick=()=>{if(after)after();else{hide();paused=false}};
+}
+function busted(){
+  paused=true;SFX.bust();const lost=money.map(m=>Math.round(m*.25/10)*10);money=money.map((m,i)=>m-lost[i]);
+  stars=0;police=null;if(player.car){player.car.speed=0;player.car=null}
+  const c=ZONES.find(z=>z.id==='yo').mk;player.x=c.x+140;player.y=c.y+10;hud();
+  show(`<div class="res">🚔🚨</div><div class="mtitle" style="text-align:center">¡${esc(NAME).toUpperCase()}, TE HAN PILLADO!</div>
+   <p class="story" style="text-align:center">Pierdes ${team?`${TN(0)} $${lost[0]} · ${TN(1)} $${lost[1]}`:`<b>$${lost[0]}</b>`}</p>
+   <p class="it" style="text-align:center">Ogni risposta giusta toglie una stella: rispondi bene per far scappare la polizia.</p>
+   <div class="row"><button class="btn" id="back">Continuar</button></div>`);
+  $('#back').onclick=closeMission;
+}
+
+/* ================= INPUT ================= */
+const MAP={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
+addEventListener('keydown',e=>{
+  if(ov.classList.contains('show')){
+    if(e.target&&e.target.matches&&e.target.matches('input,textarea,select'))return;
+    if(!answered&&/^Digit[1-4]$/.test(e.code)){const b=panel.querySelectorAll('.opt')[+e.code.slice(5)-1];if(b)b.click()}
+    else if(e.code==='Enter'||e.code==='NumpadEnter'){const b=panel.querySelector('#nx,#go,#back');if(b){e.preventDefault();b.click()}}
+    return;}
+  if(MAP[e.code]){K[MAP[e.code]]=1;e.preventDefault()}
+  if((e.code==='KeyE'||e.code==='Space')&&!e.repeat){action();e.preventDefault()}
+});
+addEventListener('keyup',e=>{if(MAP[e.code])K[MAP[e.code]]=0});
+addEventListener('blur',()=>{for(const k in K)K[k]=0});
+if(TOUCH)document.body.classList.add('touch');
+document.querySelectorAll('#pad button').forEach(b=>{const k=b.dataset.k;b.addEventListener('pointerdown',e=>{e.preventDefault();K[k]=1});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>K[k]=0))});
+$('#act').addEventListener('pointerdown',e=>{e.preventDefault();if(!paused)action()});
+$('#mute').onclick=()=>{muted=!muted;$('#mute').textContent=muted?'🔇':'🔊'};
+$('#stb').onclick=()=>{if(!paused||!ov.classList.contains('show'))showReport()};
+$('#besb').onclick=()=>{setBes(!bes);toast(bes?'🆘 Modo ayuda ACTIVADO':'Modo ayuda desactivado')};
+function action(){
+  if(paused)return;
+  if(player.car){const c=player.car;c.speed=0;player.car=null;player.x=c.x+Math.cos(c.angle+Math.PI/2)*36;player.y=c.y+Math.sin(c.angle+Math.PI/2)*36;pushOut(player);SFX.door();return}
+  let best=null,bd=60;for(const c of parked){const d=dist(c,player);if(d<bd){bd=d;best=c}}
+  if(best){player.car=best;SFX.door();toast('🚗 ¡A conducir!')}else toast('No hay coches cerca 🚶');
+}
+
+/* ================= FISICA ================= */
+function pushOut(e,skip){
+  let hit=false;
+  for(const b of OBST){
+    if(b===e)continue;
+    if(b.circle){const dx=e.x-b.x,dy=e.y-b.y,d=Math.hypot(dx,dy),m=e.r+b.r;if(d<m&&d>0){e.x=b.x+dx/d*m;e.y=b.y+dy/d*m;hit=true}continue}
+    const nx=clamp(e.x,b.x,b.x+b.w),ny=clamp(e.y,b.y,b.y+b.h),dx=e.x-nx,dy=e.y-ny,d=Math.hypot(dx,dy);
+    if(d<e.r){hit=true;
+      if(d===0){const l=e.x-b.x,r=b.x+b.w-e.x,t=e.y-b.y,bo=b.y+b.h-e.y,mn=Math.min(l,r,t,bo);if(mn===l)e.x=b.x-e.r;else if(mn===r)e.x=b.x+b.w+e.r;else if(mn===t)e.y=b.y-e.r;else e.y=b.y+b.h+e.r}
+      else{e.x=nx+dx/d*e.r;e.y=ny+dy/d*e.r}}}
+  for(const c of parked){if(c===e||c===skip)continue;const dx=e.x-c.x,dy=e.y-c.y,d=Math.hypot(dx,dy),m=e.r+c.r;if(d<m&&d>0){e.x=c.x+dx/d*m;e.y=c.y+dy/d*m;hit=true}}
+  if(e.x<e.r){e.x=e.r;hit=true}if(e.y<e.r){e.y=e.r;hit=true}if(e.x>W-e.r){e.x=W-e.r;hit=true}if(e.y>H-e.r){e.y=H-e.r;hit=true}
+  return hit;
+}
+const ent=()=>player.car||player;
+function update(dt){
+  const L=K.left,R=K.right,U=K.up,D=K.down;
+  if(player.car){const c=player.car;
+    if(U)c.speed+=.22*dt;else if(D)c.speed-=.3*dt;else c.speed*=Math.pow(.965,dt);
+    c.speed=clamp(c.speed,-3,7.5);c.angle+=((R?1:0)-(L?1:0))*.055*dt*clamp(c.speed/3,-1,1);
+    c.x+=Math.cos(c.angle)*c.speed*dt;c.y+=Math.sin(c.angle)*c.speed*dt;if(pushOut(c))c.speed*=.6;player.x=c.x;player.y=c.y;
+  }else{const dx=(R?1:0)-(L?1:0),dy=(D?1:0)-(U?1:0);
+    if(dx||dy){const l=Math.hypot(dx,dy);player.x+=dx/l*3.2*dt;player.y+=dy/l*3.2*dt;player.angle=Math.atan2(dy,dx);player.walk+=dt*.25}pushOut(player)}
+  const e=ent();
+  const nd=e.x<1600?SB:TO;if(nd!==district){district=nd;toast(`📍 Bienvenido a <b>${nd}</b>`)}
+  bumpCd=Math.max(0,bumpCd-dt);
+  for(const t of traffic){
+    let stop=false;
+    for(const o of [e,police].concat(traffic)){if(!o||o===t)continue;const rx=o.x-t.x,ry=o.y-t.y,al=rx*t.vx+ry*t.vy,la=Math.abs(-rx*t.vy+ry*t.vx);if(al>0&&al<78&&la<30){stop=true;break}}
+    t.cur=stop?Math.max(0,t.cur-.35*dt):Math.min(t.sp,t.cur+.08*dt);t.x+=t.vx*t.cur*dt;t.y+=t.vy*t.cur*dt;
+    if(t.x>W+60)t.x=-60;if(t.x<-60)t.x=W+60;if(t.y>H+60)t.y=-60;if(t.y<-60)t.y=H+60;
+    const d=dist(t,e),m=t.r+e.r;
+    if(d<m&&d>0){e.x=t.x+(e.x-t.x)/d*m;e.y=t.y+(e.y-t.y)/d*m;pushOut(e);if(player.car)player.car.speed*=.3;player.x=e.x;player.y=e.y;if(bumpCd<=0){toast('💥 ¡Cuidado con el tráfico!');beep(90,.15,'square',.06);bumpCd=120}}
+  }
+  if(grace>0)grace-=dt;
+  if(stars>0){starClock+=dt;if(starClock>(bes?1000:1500)){stars--;starClock=0;hud();if(!stars){police=null;toast('😎 Has despistado a la policía');hud()}}}
+  if(stars>0&&!police&&grace<=0){let best=null;for(const vx of VX)for(const hy of HY){const d=Math.hypot(vx-e.x,hy-e.y);if(d>650&&d<1600&&(!best||rnd()<.4))best={x:vx,y:hy}}
+    if(!best)best={x:VX[0],y:HY[0]};police={x:best.x,y:best.y,angle:0,r:22,stuck:0};hud();toast('🚨 ¡La policía te busca!')}
+  if(police&&grace<=0){
+    const des=Math.atan2(e.y-police.y,e.x-police.x);let df=des-police.angle;while(df>Math.PI)df-=2*Math.PI;while(df<-Math.PI)df+=2*Math.PI;
+    police.angle+=clamp(df,-.09*dt,.09*dt);const sp=(2.6+.45*stars)*(bes?.7:1);
+    police.x+=Math.cos(police.angle)*sp*dt;police.y+=Math.sin(police.angle)*sp*dt;
+    if(pushOut(police,player.car))police.stuck+=dt;else police.stuck=Math.max(0,police.stuck-dt*.5);
+    if(police.stuck>40){police.angle+=(rnd()<.5?1:-1)*Math.PI/2;police.stuck=0}
+    sirenT+=dt;if(sirenT>32){sirenT=0;if(dist(police,e)<700)SFX.siren(Math.floor(performance.now()/500)%2)}
+    if(dist(police,e)<e.r+police.r+3)return busted();
+  }
+  if(PROFE.cd>0)PROFE.cd-=dt;
+  {const d=dist(e,PROFE);if(d<46){if(!PROFE.inside){PROFE.inside=true;return talkProfe()}}else if(d>70)PROFE.inside=false}
+  if(!player.car&&!carTip&&parked.some(c=>dist(c,player)<60)){carTip=true;toast('🚗 ¡Puedes subir a este coche!')}
+  for(const z of ZONES){const d=dist(e,z.mk);
+    if(d<34){if(!z.inside){z.inside=true;
+      if(z.id==='final'&&nDone()<NEED_FINAL)toast(`🔒 Examen final: completa ${NEED_FINAL} misiones (tienes ${nDone()})`);
+      else if(done.has(z.id))return askReplay(z);
+      else return startMission(z);}}
+    else if(d>55)z.inside=false;}
+}
+
+/* ================= DISEGNO ================= */
+const ctx=$('#game').getContext('2d');let VW,VH,DPR,zoom;
+function resize(){DPR=Math.min(devicePixelRatio||1,2);VW=innerWidth;VH=innerHeight;const c=$('#game');c.width=VW*DPR;c.height=VH*DPR;zoom=VW<700?.62:VW<1100?.85:1}
+addEventListener('resize',resize);resize();
+function shade(hex,a){const n=parseInt(hex.slice(1),16);const f=v=>clamp(v+a,0,255);return `rgb(${f(n>>16)},${f(n>>8&255)},${f(n&255)})`}
+function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+const bg=document.createElement('canvas');bg.width=W;bg.height=H;
+function sign(g,z,x,y,s){
+  g.save();g.translate(x,y);g.scale(s,s);g.fillStyle='rgba(0,0,0,.62)';rr(g,-210,-90,420,180,18);g.fill();g.strokeStyle='#f5c400';g.lineWidth=4;g.stroke();
+  g.textAlign='center';g.textBaseline='middle';g.font='60px serif';g.fillText(z.icon,0,-38);
+  g.font='bold 36px Impact,Arial Black,sans-serif';g.fillStyle='#fff';g.fillText(z.name,0,28);
+  g.font='bold 22px Arial';g.fillStyle='#f5c400';g.fillText(z.bar.toUpperCase(),0,64);g.restore();
+}
+function building(g,o,col){g.fillStyle='rgba(0,0,0,.3)';g.fillRect(o.x+12,o.y+14,o.w,o.h);g.fillStyle=col;g.fillRect(o.x,o.y,o.w,o.h);g.strokeStyle=shade(col,-45);g.lineWidth=10;g.strokeRect(o.x+5,o.y+5,o.w-10,o.h-10);
+  g.fillStyle='rgba(255,255,255,.13)';for(let x=o.x+30;x<o.x+o.w-60;x+=70)for(let y=o.y+30;y<o.y+o.h-50;y+=70)g.fillRect(x,y,44,32)}
+function buildWorld(){
+  const g=bg.getContext('2d');
+  g.fillStyle='#5f9640';g.fillRect(0,0,W,H);g.fillStyle='rgba(0,0,0,.05)';for(let i=0;i<1400;i++)g.fillRect(srnd()*W,srnd()*H,4,4);
+  for(let i=0;i<4;i++)for(let j=0;j<3;j++){const b=blk(i,j);g.fillStyle='#bdb7aa';g.fillRect(b.x,b.y,b.w,b.h);g.strokeStyle='#8f8a7f';g.lineWidth=6;g.strokeRect(b.x+3,b.y+3,b.w-6,b.h-6);
+    g.strokeStyle='rgba(0,0,0,.07)';g.lineWidth=2;for(let x=b.x;x<b.x+b.w;x+=40){g.beginPath();g.moveTo(x,b.y);g.lineTo(x,b.y+b.h);g.stroke()}}
+  g.fillStyle='#38383e';VX.forEach(v=>g.fillRect(v-RW,0,2*RW,H));HY.forEach(h=>g.fillRect(0,h-RW,W,2*RW));
+  g.strokeStyle='#f5c400';g.lineWidth=4;g.setLineDash([30,26]);VX.forEach(v=>{g.beginPath();g.moveTo(v,0);g.lineTo(v,H);g.stroke()});HY.forEach(h=>{g.beginPath();g.moveTo(0,h);g.lineTo(W,h);g.stroke()});g.setLineDash([]);
+  g.fillStyle='#38383e';VX.forEach(v=>HY.forEach(h=>g.fillRect(v-RW,h-RW,2*RW,2*RW)));
+  g.fillStyle='rgba(255,255,255,.85)';VX.forEach(v=>HY.forEach(h=>{for(let s=-RW+8;s<RW-8;s+=18){g.fillRect(v+s,h-RW-28,9,22);g.fillRect(v+s,h+RW+6,9,22);g.fillRect(v-RW-28,h+s,22,9);g.fillRect(v+RW+6,h+s,22,9)}}));
+  for(const z of ZONES){const b=z.blk;
+    if(z.plaza){g.fillStyle='#d8cba8';g.fillRect(b.x+12,b.y+12,b.w-24,b.h-24);g.strokeStyle='rgba(120,90,50,.25)';g.lineWidth=2;for(let r=90;r<300;r+=40){g.beginPath();g.arc(z.fount.x,z.fount.y,r,0,7);g.stroke()}
+      const f=z.fount;g.fillStyle='rgba(0,0,0,.25)';g.beginPath();g.arc(f.x+8,f.y+10,70,0,7);g.fill();g.fillStyle='#9aa4ad';g.beginPath();g.arc(f.x,f.y,70,0,7);g.fill();g.fillStyle='#3d9be0';g.beginPath();g.arc(f.x,f.y,56,0,7);g.fill();g.fillStyle='#bfe6ff';g.beginPath();g.arc(f.x,f.y,14,0,7);g.fill();
+      sign(g,z,b.x+b.w/2,b.y+80,.75);continue}
+    const o=z.b;
+    if(z.zoo){g.fillStyle='rgba(0,0,0,.3)';g.fillRect(o.x+12,o.y+14,o.w,o.h);g.fillStyle=z.color;g.fillRect(o.x,o.y,o.w,o.h);const hw=(o.w-60)/2,hh=(o.h-60)/2,em=['🐶','🦒','🐘','🐒'];
+      for(let i=0;i<2;i++)for(let j=0;j<2;j++){const x=o.x+20+i*(hw+20),y=o.y+20+j*(hh+20);g.fillStyle='#7cbf55';g.fillRect(x,y,hw,hh);g.strokeStyle='#7a5230';g.lineWidth=5;g.setLineDash([12,6]);g.strokeRect(x,y,hw,hh);g.setLineDash([]);
+        g.font='80px serif';g.textAlign='center';g.textBaseline='middle';g.fillText(em[i*2+j],x+hw/2,y+hh/2-30)}
+      sign(g,z,o.x+o.w/2,o.y+o.h/2+20,.75);continue}
+    building(g,o,z.color);
+    if(z.court){g.fillStyle='#3f9b4b';g.fillRect(o.x+30,o.y+30,o.w-60,150);g.strokeStyle='#fff';g.lineWidth=4;g.strokeRect(o.x+40,o.y+40,o.w-80,130);g.beginPath();g.moveTo(o.x+o.w/2,o.y+40);g.lineTo(o.x+o.w/2,o.y+170);g.stroke();g.beginPath();g.arc(o.x+o.w/2,o.y+105,28,0,7);g.stroke()}
+    if(z.cine){for(let x=o.x+20;x<o.x+o.w-10;x+=30){g.fillStyle='#ffe066';g.beginPath();g.arc(x,o.y+o.h-24,7,0,7);g.fill()}}
+    if(z.radio){g.strokeStyle='#ddd';g.lineWidth=5;g.beginPath();g.moveTo(o.x+o.w-80,o.y+150);g.lineTo(o.x+o.w-80,o.y+40);g.stroke();for(const r of [20,38,56]){g.beginPath();g.arc(o.x+o.w-80,o.y+40,r,-2.4,-.7);g.stroke()}}
+    if(z.market){for(let x=o.x;x<o.x+o.w;x+=40){g.fillStyle=(x-o.x)/40%2?'#fff':'#d32f2f';g.fillRect(x,o.y+o.h-40,40,40)}}
+    if(z.school){g.fillStyle='#c0392b';g.fillRect(o.x+30,o.y+30,140,90);g.strokeStyle='#fff';g.lineWidth=3;g.strokeRect(o.x+40,o.y+40,120,70);g.beginPath();g.arc(o.x+100,o.y+75,18,0,7);g.stroke();g.fillStyle='#fff';g.fillRect(o.x+o.w-60,o.y+25,6,80);g.fillStyle='#009246';g.fillRect(o.x+o.w-54,o.y+25,18,40);g.fillStyle='#fff';g.fillRect(o.x+o.w-36,o.y+25,18,40);g.fillStyle='#ce2b37';g.fillRect(o.x+o.w-18,o.y+25,18,40)}
+    sign(g,z,o.x+o.w/2,o.y+o.h/2,1);
+  }
+  for(const d of DECOR){if(d.type==='casas')for(const r of d.rects){building(g,r,'#a39e93');g.fillStyle='rgba(60,40,30,.5)';for(let x=r.x+20;x<r.x+r.w-20;x+=36)g.fillRect(x,r.y+r.h-18,24,10)}
+    else{const b=d.blk;g.fillStyle='#6fae4c';g.fillRect(b.x+10,b.y+10,b.w-20,b.h-20);g.strokeStyle='#d8cba8';g.lineWidth=26;g.beginPath();g.moveTo(b.x+10,b.y+b.h/2);g.quadraticCurveTo(b.x+b.w/2,b.y+60,b.x+b.w-10,b.y+b.h/2);g.stroke()}}
+  for(const t of TREES){g.fillStyle='rgba(0,0,0,.25)';g.beginPath();g.arc(t.x+6,t.y+8,t.r,0,7);g.fill();g.fillStyle='#2f6b2a';g.beginPath();g.arc(t.x,t.y,t.r*1.1,0,7);g.fill();g.fillStyle='#3f8534';g.beginPath();g.arc(t.x-t.r*.3,t.y-t.r*.3,t.r*.55,0,7);g.fill()}
+  g.font='bold 92px Impact,Arial Black,sans-serif';g.textAlign='center';g.textBaseline='middle';
+  for(const [txt,x] of [['SAN BASILIO',900],['TORRACCIA',2300]]){g.lineWidth=10;g.strokeStyle='rgba(0,0,0,.55)';g.strokeText(txt,x,72);g.fillStyle='#ffe066';g.fillText(txt,x,72);g.strokeText(txt,x,H-68);g.fillText(txt,x,H-68)}
+  g.strokeStyle='rgba(255,224,102,.6)';g.lineWidth=6;g.setLineDash([24,18]);g.beginPath();g.moveTo(1600,130);g.lineTo(1600,H-130);g.stroke();g.setLineDash([]);
+}
+buildWorld();
+function drawCar(c,color,pol){
+  ctx.save();ctx.translate(c.x,c.y);ctx.rotate(c.angle);ctx.fillStyle='rgba(0,0,0,.3)';rr(ctx,-22,-10,48,26,7);ctx.fill();
+  ctx.fillStyle=pol?'#f5f5f5':color;rr(ctx,-25,-13,50,26,7);ctx.fill();if(pol){ctx.fillStyle='#111';ctx.fillRect(-25,-13,10,26);ctx.fillRect(15,-13,10,26)}
+  ctx.fillStyle='rgba(20,30,60,.85)';ctx.fillRect(5,-10,9,20);ctx.fillRect(-17,-10,7,20);ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(-9,-10,13,20);
+  ctx.fillStyle='#ffe98a';ctx.fillRect(22,-11,3,6);ctx.fillRect(22,5,3,6);
+  if(pol){const on=Math.floor(performance.now()/180)%2;ctx.fillStyle=on?'#ff2a2a':'#2a6bff';ctx.fillRect(-6,-11,6,11);ctx.fillStyle=on?'#2a6bff':'#ff2a2a';ctx.fillRect(-6,0,6,11);ctx.fillStyle=on?'rgba(255,40,40,.25)':'rgba(40,100,255,.25)';ctx.beginPath();ctx.arc(-3,0,46,0,7);ctx.fill()}
+  ctx.restore();
+}
+function drawPlayer(){
+  const p=player;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.angle);const sw=Math.sin(p.walk)*7;
+  ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(3,4,13,15,0,0,7);ctx.fill();
+  ctx.fillStyle='#22304a';ctx.fillRect(sw-4,-9,10,6);ctx.fillRect(-sw-4,3,10,6);
+  ctx.fillStyle='#ff3b3b';ctx.beginPath();ctx.ellipse(0,0,9,15,0,0,7);ctx.fill();
+  ctx.fillStyle='#e0ac69';ctx.beginPath();ctx.arc(-sw*.6,-15,4,0,7);ctx.arc(sw*.6,15,4,0,7);ctx.fill();ctx.beginPath();ctx.arc(1,0,8,0,7);ctx.fill();
+  ctx.fillStyle='#2b1b10';ctx.beginPath();ctx.arc(-1,0,7.5,Math.PI*.5,Math.PI*1.5);ctx.fill();ctx.restore();
+}
+function drawProfe(now){
+  const p=PROFE,b=Math.sin(now/300)*1.5;ctx.save();ctx.translate(p.x,p.y);
+  ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(3,6,15,13,0,0,7);ctx.fill();
+  ctx.fillStyle='#2e7d32';ctx.beginPath();ctx.ellipse(0,4,15,11,0,0,7);ctx.fill();
+  ctx.fillStyle='#ffdbac';ctx.beginPath();ctx.arc(-15,6,4,0,7);ctx.arc(15,6,4,0,7);ctx.fill();
+  ctx.fillStyle='#d4521c';ctx.beginPath();ctx.ellipse(0,-6+b,11,15,0,0,7);ctx.fill();
+  ctx.fillStyle='#ffdbac';ctx.beginPath();ctx.arc(0,-1+b,8,0,7);ctx.fill();
+  ctx.fillStyle='#d4521c';ctx.beginPath();ctx.arc(0,-4+b,8.5,Math.PI,0);ctx.fill();
+  ctx.fillStyle='#5a3a1a';ctx.fillRect(-4,-1+b,2,2);ctx.fillRect(2,-1+b,2,2);ctx.restore();
+  const by=p.y-44+Math.sin(now/220)*4;ctx.font='22px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(p.met?'💬':'❗',p.x,by);
+  ctx.font='bold 14px Impact,Arial Black,sans-serif';ctx.fillStyle='#000';ctx.fillText('PROFE BABUSCIO',p.x+1,p.y+29);ctx.fillStyle='#ff9ccc';ctx.fillText('PROFE BABUSCIO',p.x,p.y+28);
+}
+let last=performance.now();
+function render(now){
+  const e=ent(),vw=VW/zoom,vh=VH/zoom;
+  const camX=vw>=W?(W-vw)/2:clamp(e.x-vw/2,0,W-vw),camY=vh>=H?(H-vh)/2:clamp(e.y-vh/2,0,H-vh);
+  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#1a1a1a';ctx.fillRect(0,0,VW,VH);
+  ctx.setTransform(DPR*zoom,0,0,DPR*zoom,-camX*DPR*zoom,-camY*DPR*zoom);ctx.drawImage(bg,0,0);
+  const pul=1+.1*Math.sin(now/220),nd=nDone();
+  for(const z of ZONES){const m=z.mk,lock=z.id==='final'&&nd<NEED_FINAL,ok=done.has(z.id);
+    ctx.save();ctx.translate(m.x,m.y);ctx.scale(ok||lock?1:pul,ok||lock?1:pul);
+    ctx.fillStyle=ok?'rgba(60,200,80,.45)':lock?'rgba(120,120,120,.5)':'rgba(245,196,0,.45)';ctx.beginPath();ctx.arc(0,0,28,0,7);ctx.fill();
+    ctx.strokeStyle=ok?'#3c3':lock?'#999':'#f5c400';ctx.lineWidth=5;ctx.stroke();
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='26px serif';ctx.fillStyle='#fff';ctx.fillText(ok?'✅':lock?'🔒':z.icon,0,1);ctx.restore();
+    if(!lock){const lab=ok?'OTRA VEZ':'MISIÓN';ctx.font='bold 16px Impact,Arial Black,sans-serif';ctx.fillStyle='#000';ctx.textAlign='center';ctx.fillText(lab,m.x+2,m.y-40);ctx.fillStyle=ok?'#7f7':'#f5c400';ctx.fillText(lab,m.x,m.y-42)}}
+  for(const c of parked){drawCar(c,c.color);if(c!==player.car){const by=c.y-40+Math.sin(now/250+c.x)*4;ctx.fillStyle='rgba(0,0,0,.7)';ctx.beginPath();ctx.arc(c.x,by,15,0,7);ctx.fill();ctx.strokeStyle='#f5c400';ctx.lineWidth=2.5;ctx.stroke();ctx.font='17px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('🔑',c.x,by+1)}}
+  drawProfe(now);
+  for(const t of traffic){t.angle=Math.atan2(t.vy,t.vx);drawCar(t,t.color)}
+  if(police)drawCar(police,'',true);
+  {const nx=e.x,ny=e.y-(player.car?40:30);ctx.font='bold 15px Arial';ctx.textAlign='center';ctx.textBaseline='middle';const tw=ctx.measureText(NAME).width+14;ctx.fillStyle='rgba(0,0,0,.65)';rr(ctx,nx-tw/2,ny-11,tw,22,8);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(NAME,nx,ny+1)}
+  if(!player.car)drawPlayer();else{ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(e.x,e.y,30,0,7);ctx.stroke()}
+  {let near=false;if(!player.car)for(const c of parked)if(dist(c,player)<60)near=true;
+    const h=$('#hint'),a=$('#act');a.textContent=player.car?'🚶':'🚗';a.classList.toggle('near',near);
+    const txt=paused?'':near?(TOUCH?'🚗 Tocca il pulsante 🚗 per salire':'🚗 Pulsa E o ESPACIO para subir'):player.car?(TOUCH?'🚶 Pulsante 🚶 per scendere':'🚶 Pulsa E o ESPACIO para bajar'):'';
+    if(h.dataset.t!==txt){h.dataset.t=txt;h.textContent=txt;h.style.display=txt?'block':'none'}}
+  let tgt=null,td=1e9;if(!PROFE.met){tgt={mk:PROFE};td=dist(PROFE,e)}else{const t=nextMission();if(t){tgt=t;td=dist(t.mk,e)}}
+  if(tgt&&td>160){const a=Math.atan2(tgt.mk.y-e.y,tgt.mk.x-e.x);ctx.save();ctx.translate(e.x+Math.cos(a)*58,e.y+Math.sin(a)*58);ctx.rotate(a);
+    ctx.fillStyle='#f5c400';ctx.strokeStyle='#000';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(14,0);ctx.lineTo(-9,-11);ctx.lineTo(-4,0);ctx.lineTo(-9,11);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()}
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  const mw=VW<700?140:200,s=mw/W,mh=H*s,mx=10,my=56;
+  ctx.fillStyle='rgba(0,0,0,.65)';ctx.fillRect(mx-4,my-4,mw+8,mh+8);ctx.strokeStyle='#f5c400';ctx.lineWidth=2;ctx.strokeRect(mx-4,my-4,mw+8,mh+8);
+  ctx.fillStyle='#3e6b2c';ctx.fillRect(mx,my,mw,mh);
+  for(const z of ZONES){const b=z.blk;ctx.fillStyle=z.plaza?'#d8cba8':z.color;ctx.fillRect(mx+b.x*s,my+b.y*s,b.w*s,b.h*s)}
+  for(const d of DECOR){const b=d.blk;ctx.fillStyle=d.type==='park'?'#6fae4c':'#a39e93';ctx.fillRect(mx+b.x*s,my+b.y*s,b.w*s,b.h*s)}
+  ctx.fillStyle='#555';VX.forEach(v=>ctx.fillRect(mx+(v-RW)*s,my,2*RW*s,mh));HY.forEach(h=>ctx.fillRect(mx,my+(h-RW)*s,mw,2*RW*s));
+  ctx.font=`bold ${VW<700?9:11}px Arial`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#ffe066';ctx.fillText('SAN BASILIO',mx+900*s,my+8);ctx.fillText('TORRACCIA',mx+2300*s,my+8);
+  for(const z of ZONES){if(done.has(z.id))continue;ctx.fillStyle=z.id==='final'&&nd<NEED_FINAL?'#999':'#f5c400';ctx.beginPath();ctx.arc(mx+z.mk.x*s,my+z.mk.y*s,4,0,7);ctx.fill()}
+  ctx.fillStyle='#ff6fb0';ctx.beginPath();ctx.arc(mx+PROFE.x*s,my+PROFE.y*s,4,0,7);ctx.fill();
+  if(police&&Math.floor(now/250)%2){ctx.fillStyle='#ff2a2a';ctx.beginPath();ctx.arc(mx+police.x*s,my+police.y*s,4,0,7);ctx.fill()}
+  ctx.fillStyle='#fff';ctx.strokeStyle='#000';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(mx+e.x*s,my+e.y*s,4.5,0,7);ctx.fill();ctx.stroke();
+}
+function loop(now){const dt=Math.min(3,(now-last)/16.67);last=now;if(!paused)update(dt);render(now);requestAnimationFrame(loop)}
+hud();startScreen();requestAnimationFrame(loop);
+window.__T={makeQs,GEN,startMission,ZONES,getM:()=>M};
+}
+</script>
+</body>
+</html>
